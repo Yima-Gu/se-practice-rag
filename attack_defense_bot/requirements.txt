@@ -1,0 +1,5 @@
+# 项目依赖列表
+requests
+pydantic
+python-dotenv
+requests
