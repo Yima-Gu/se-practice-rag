@@ -47,6 +47,9 @@ curl http://10.1.0.71:8000/
 2.  **安装依赖**
     项目使用 `requirements.txt` 管理依赖。请运行以下命令安装：
     ```bash
+    # 如果使用 conda 环境，建议先创建并激活一个新的环境
+    conda create -n rag python=3.10 -y
+    conda activate rag
     pip install -r requirements.txt
     ```
 
