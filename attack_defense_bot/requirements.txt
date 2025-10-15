@@ -2,4 +2,3 @@
 requests
 pydantic
 python-dotenv
-requests

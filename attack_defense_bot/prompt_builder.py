@@ -1,5 +1,6 @@
 """Prompt assembly utilities."""
 
+
 from typing import List
 
 
@@ -19,4 +20,5 @@ def build_prompt(user_input: str, contexts: List[str]) -> str:
 ---
 请根据上述已知信息回答以下问题: {user_input}
 """.strip()
+
     return prompt

@@ -22,9 +22,10 @@ def run_bot(user_input: str) -> None:
     contexts = data_processor.extract_context(search_results, user_input)
 
     final_prompt = prompt_builder.build_prompt(user_input, contexts)
-    print("------最终构建的Prompt------")
+    
+    print("-------------最终构建的Prompt--------------")
     print(final_prompt)
-    print("--------------------------")
+    print("-----------------------------------------")
 
     print("正在请求大模型...")
     dialogue_response = api_client.get_dialogue(final_prompt)

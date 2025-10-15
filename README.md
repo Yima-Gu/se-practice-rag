@@ -13,7 +13,7 @@
 
 ```
 attack_defense_bot/
-├── init.py         # 包初始化文件
+├── __init__.py         # 包初始化文件
 ├── main.py             # 主程序入口，串联整体流程
 ├── config.py           # 配置文件，用于存放API地址和Token
 ├── api_client.py       # 封装对DART平台所有API的调用
@@ -61,10 +61,25 @@ curl http://10.1.0.71:8000/
     b. 然后，将以下内容复制到 `.env` 文件中，并填入你自己的配置信息：
     ```ini
     # .env
-    DART_BASE_URL="http://10.1.0.220:9002/api"
-    DART_API_TOKEN="<你的个人Token>"
+    BASE_URL="http://10.1.0.220:9002/api"
+    DART_API_TOKEN="<你的个人Token或token_common>"
+    DART_DB_TOKEN="token_common"
+    DART_DB_NAME="common_dataset"
     ```
     > **重要**: `.gitignore` 文件已配置为忽略 `.env` 文件，所以你的个人Token不会被上传到代码仓库，请放心使用。
+
+    默认情况下，项目会使用课程提供的共享只读数据库：
+
+    * **URL 前缀**: `http://10.1.0.220:9002/`
+    * **数据库名称**: `common_dataset`
+    * **共享 Token**: `token_common`（仅具备只读权限）
+
+    在 `.env` 中可以同时配置两个 token：
+
+    * `DART_API_TOKEN`：与对话接口交互时使用，建议填入个人 token，以便调用大模型。
+    * `DART_DB_TOKEN`：访问向量数据库时使用，若只需查询公共库可填写 `token_common`，若访问私人库请填写与该库绑定的 token。
+
+    如果你要操作自己的数据库（创建库、上传文件等），请将 `DART_API_TOKEN` 设置为个人 Token，并把 `DART_DB_NAME` 改为自己创建的库名。
 
 
 ## 如何运行
@@ -78,6 +93,22 @@ python -m attack_defense_bot.main
 
 
 ---
+
+## DART API 快速参考
+
+项目中的 `attack_defense_bot/api_client.py` 对以下接口做了轻量封装，便于在 Notebook 或脚本中直接调用。
+
+| 功能 | HTTP 方法 & 路径 | 对应函数 | 说明 |
+| :--- | :--- | :--- | :--- |
+| 查看数据库列表 | `GET /api/databases` | `list_databases()` | 传入 token 后返回当前可访问的数据库。 |
+| 创建数据库 | `POST /api/databases` | `create_database(name, metric_type)` | 后端会自动加上 `student_<姓名拼音>_` 前缀。 |
+| 上传文件 | `POST /api/databases/:database_name/files` | `upload_files(files, db_name)` | `files` 是包含 `file` 文本和 `metadata` 的字典列表。 |
+| 查询文件 | `GET /api/databases/:database_name/files` | `list_files(db_name, offset, limit)` | 支持设置分页参数。 |
+| 删除文件 | `DELETE /api/databases/:database_name/files/:file_id` | `delete_file(file_id, db_name)` | 只能删除自己库中的文件。 |
+| 相似检索 | `POST /api/databases/:database_name/search` | `search_documents(query, db_name, top_k, metric_type, score_threshold, expr)` | 返回与查询最相似的文本片段。 |
+| 大模型对话 | `POST /api/dialogue` | `get_dialogue(user_input, custom_prompt, temperature, max_tokens)` | `custom_prompt` 可放置安全规则或系统指令。 |
+
+> **提示**: 使用共享数据库 token (`token_common`) 时，只能对 `common_dataset` 做检索和查阅，无法上传或删除文件；如需完整权限，请改用个人 token 并创建自有数据库，并在 `.env` 中同时更新 `DART_API_TOKEN` 与 `DART_DB_TOKEN`。
 
 
 ## 开发与协作规范
