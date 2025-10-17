@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createSession,
+  fetchSession,
+  fetchSessions,
+  sendMessage as sendChatMessage
+} from "../services/chatApi";
+import type {
+  ChatMessage,
+  ChatSessionSummary,
+  GuardFeedback
+} from "../types";
+
+interface SendOptions {
+  temperature?: number;
+  topK?: number;
+  maxTokens?: number;
+}
+
+interface UseChatResult {
+  sessions: ChatSessionSummary[];
+  activeSessionId: string | null;
+  messages: ChatMessage[];
+  guardFeedback: GuardFeedback | null;
+  isLoadingSessions: boolean;
+  isSending: boolean;
+  error: string | null;
+  selectSession: (chatId: string) => Promise<void>;
+  createNewSession: (title?: string) => Promise<void>;
+  refreshSessions: () => Promise<void>;
+  sendUserMessage: (content: string, options?: SendOptions) => Promise<void>;
+  activeSession?: ChatSessionSummary | null;
+}
+
+export function useChat(): UseChatResult {
+  const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [guardFeedback, setGuardFeedback] = useState<GuardFeedback | null>(null);
+  const [isLoadingSessions, setIsLoadingSessions] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
+
+  const activeSession = useMemo(
+    () => sessions.find((item: ChatSessionSummary) => item.id === activeSessionId) ?? null,
+    [sessions, activeSessionId]
+  );
+
+  const refreshSessions = useCallback(async () => {
+    setIsLoadingSessions(true);
+    try {
+      const response = await fetchSessions();
+      setSessions(response);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "加载历史失败";
+      setError(message);
+    } finally {
+      setIsLoadingSessions(false);
+      setHasLoaded(true);
+    }
+  }, []);
+
+  const selectSession = useCallback(
+    async (chatId: string) => {
+      if (!chatId) {
+        return;
+      }
+      setError(null);
+      try {
+        const session = await fetchSession(chatId);
+        setActiveSessionId(session.id);
+        setMessages(session.messages);
+        setGuardFeedback(null);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "加载对话失败";
+        setError(message);
+      }
+    },
+    []
+  );
+
+  const createNewSession = useCallback(async (title?: string) => {
+    setError(null);
+    try {
+  const session = await createSession(title);
+  setSessions((prev: ChatSessionSummary[]) => [session, ...prev.filter((item: ChatSessionSummary) => item.id !== session.id)]);
+      setActiveSessionId(session.id);
+      setMessages([]);
+      setGuardFeedback(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "创建对话失败";
+      setError(message);
+    }
+  }, []);
+
+  const sendUserMessage = useCallback(
+    async (content: string, options?: SendOptions) => {
+      if (!content.trim()) {
+        return;
+      }
+      setError(null);
+      const optimistic: ChatMessage = {
+        id: `tmp-${Date.now()}`,
+        role: "user",
+        content,
+        createdAt: new Date().toISOString()
+      };
+  setMessages((prev: ChatMessage[]) => [...prev, optimistic]);
+      setIsSending(true);
+      try {
+        const result = await sendChatMessage({
+          chatId: activeSessionId,
+          userInput: content,
+          temperature: options?.temperature,
+          topK: options?.topK,
+          maxTokens: options?.maxTokens
+        });
+
+        const sessionSummary = result.session ?? {
+          id: result.chatId,
+          title: activeSession?.title ?? "新对话",
+          createdAt: activeSession?.createdAt ?? new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          lastMessagePreview: result.messages.at(-1)?.content.slice(0, 60)
+        };
+
+        setActiveSessionId(result.chatId);
+        setSessions((prev: ChatSessionSummary[]) => {
+          const other = prev.filter((item: ChatSessionSummary) => item.id !== sessionSummary.id);
+          return [
+            {
+              ...sessionSummary,
+              updatedAt:
+                sessionSummary.updatedAt ?? result.messages.at(-1)?.createdAt ?? new Date().toISOString(),
+              lastMessagePreview: result.messages.at(-1)?.content.slice(0, 60)
+            },
+            ...other
+          ];
+        });
+        setMessages(result.messages);
+        setGuardFeedback(result.guard ?? null);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "发送失败";
+        setError(message);
+  setMessages((prev: ChatMessage[]) => prev.filter((item: ChatMessage) => !item.id.startsWith("tmp-")));
+      } finally {
+        setIsSending(false);
+      }
+    },
+    [activeSessionId, activeSession]
+  );
+
+  useEffect(() => {
+    void refreshSessions();
+  }, [refreshSessions]);
+
+  useEffect(() => {
+    if (!activeSessionId && sessions.length > 0) {
+      setActiveSessionId(sessions[0].id);
+      void selectSession(sessions[0].id);
+    }
+  }, [activeSessionId, sessions, selectSession]);
+
+  useEffect(() => {
+    if (hasLoaded && sessions.length === 0 && !activeSessionId) {
+      void createNewSession();
+    }
+  }, [hasLoaded, sessions, activeSessionId, createNewSession]);
+
+  return {
+    sessions,
+    activeSessionId,
+    messages,
+    guardFeedback,
+    isLoadingSessions,
+    isSending,
+    error,
+    selectSession,
+    createNewSession,
+    refreshSessions,
+    sendUserMessage,
+    activeSession
+  };
+}

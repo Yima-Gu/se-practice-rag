@@ -1,0 +1,50 @@
+export type ChatRole = "user" | "assistant" | "system";
+
+export interface RetrievalContext {
+  id: string;
+  snippet: string;
+  source?: string;
+  score?: number;
+}
+
+export interface GuardFeedback {
+  safe: boolean;
+  reason?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: ChatRole;
+  content: string;
+  createdAt: string;
+  contexts?: RetrievalContext[];
+  guard?: GuardFeedback;
+}
+
+export interface ChatSessionSummary {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  lastMessagePreview?: string;
+}
+
+export interface ChatSession extends ChatSessionSummary {
+  messages: ChatMessage[];
+}
+
+export interface SendMessagePayload {
+  chatId: string | null;
+  userInput: string;
+  temperature?: number;
+  topK?: number;
+  maxTokens?: number;
+}
+
+export interface SendMessageResult {
+  chatId: string;
+  session: ChatSessionSummary;
+  messages: ChatMessage[];
+  guard?: GuardFeedback;
+  retrievals?: RetrievalContext[];
+}
