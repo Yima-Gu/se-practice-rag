@@ -36,7 +36,7 @@ export function MessageList({ messages, isSending }: Props) {
           )}
         </article>
       ))}
-      {isSending && <p className="muted">AI 正在思考...</p>}
+       {isSending && <p className="muted" role="status" aria-live="polite">AI 正在思考...</p>}
     </section>
   );
 }

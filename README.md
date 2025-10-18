@@ -28,12 +28,8 @@ attack_defense_bot/
 **重要提示：DART大模型平台部署在内网，因此在校外访问必须首先连接VPN。**
 
 如果使用在命令行中测试，打开VPN软件，连接成功后可以通过以下命令测试网络连通性：
+
 ```bash
-# Linux / MacOS开发
-curl http://10.1.0.71:8000/
-```
-```powershell
-# Windows开发 powershell
 curl http://10.1.0.71:8000/
 ```
 
@@ -91,6 +87,31 @@ python -m attack_defense_bot.main
 ```
 程序启动后，你就可以在命令行中输入问题与AI助手进行交互了。输入 exit 并回车即可退出程序。
 
+## 前端 Web 界面
+
+`feat/03-frontend` 分支新增了一个位于 `frontend/` 目录下的 Vite + React + TypeScript 前端项目，用于提供图形化的安全问答体验：
+
+1. 安装依赖
+    ```bash
+    cd frontend
+    npm install
+    ```
+2. 配置前端环境变量，在 `frontend/.env` 中指定后端服务地址（默认为 `http://localhost:8000`）：
+    ```bash
+    VITE_API_BASE_URL="http://10.1.0.220:9002"
+    ```
+3. 启动开发服务器（默认端口 5173）：
+    ```bash
+    npm run dev
+    ```
+
+前端页面包含：
+
+* 左侧对话历史栏，可创建/切换会话并查看最近一轮消息摘要；
+* 右侧主聊窗，展示问答内容、命中的检索片段、守卫触发信息；
+* 底部输入区支持 temperature、topK、maxTokens 等高级参数调整。
+
+前端默认以 `credentials: include` 携带 cookie，可与后端登录态或 API 网关集成。若需跨域访问，请在后端开启相应的 CORS 白名单。
 
 ---
 
@@ -111,12 +132,19 @@ python -m attack_defense_bot.main
 > **提示**: 使用共享数据库 token (`token_common`) 时，只能对 `common_dataset` 做检索和查阅，无法上传或删除文件；如需完整权限，请改用个人 token 并创建自有数据库，并在 `.env` 中同时更新 `DART_API_TOKEN` 与 `DART_DB_TOKEN`。
 
 
+## 部署建议
+
+* **后端封装**：推荐在现有 Python 模块外新增一个 FastAPI/Flask 服务，暴露 `/api/chat`、`/api/chats` 等 REST 接口，内部直接复用 `guard`, `data_processor`, `prompt_builder` 与 `api_client`，同时统一返回结构化 JSON（包含 messages、retrievals、guard 状态）。
+* **环境隔离**：后端使用 `uvicorn`/`gunicorn` 部署于内网或 VPN 环境，配置 `.env` 注入 `BASE_URL`、`TOKEN`、`DB_TOKEN` 等敏感信息；生产环境可将密钥托管于 Vault/K8s Secret。
+* **前端托管**：使用 `npm run build` 生成 `frontend/dist`，可部署在 Nginx、Vercel、OSS 静态托管或学校内网 Web 服务器，并通过反向代理将 `/api` 指向后端服务。
+* **安全防护**：为前后端通信启用 HTTPS（或校内 VPN），接口层面增加限流与鉴权；在前端对敏感回显进行提示，后端记录守卫命中的操作日志，便于审计。
+* **持续集成**：配置 GitHub Actions 或学校提供的 CI，自动执行 Python 单元测试与前端构建，确保依赖可用、打包无误；部署阶段可通过容器镜像统一交付。
+
 ## 开发与协作规范
 
 为了保证团队高效协作和代码质量，请所有成员遵守以下规范。
 
 #### 1\. 项目管理 (GitHub Project & Issues)
-
   * **所有任务皆为Issue**: 任何开发、修复、文档等工作，都必须先创建一个Issue来描述任务目标和需求。
   * **使用Project看板**: 我们使用GitHub Project的看板（Kanban）来可视化任务进度。任务生命周期如下：
       * `Backlog` (任务池): 所有已创建但未规划的Issues。

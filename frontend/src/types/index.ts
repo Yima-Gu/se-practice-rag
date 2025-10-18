@@ -43,7 +43,7 @@ export interface SendMessagePayload {
 
 export interface SendMessageResult {
   chatId: string;
-  session: ChatSessionSummary;
+  session?: ChatSessionSummary;
   messages: ChatMessage[];
   guard?: GuardFeedback;
   retrievals?: RetrievalContext[];

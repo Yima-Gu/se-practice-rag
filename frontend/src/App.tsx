@@ -36,7 +36,7 @@ function App() {
           guard={guardFeedback}
           isBusy={isSending}
           lastUpdated={lastUpdated}
-          onRefresh={refreshSessions}
+          onRefresh={() => { void refreshSessions(); }}
         />
         <div className="chat-body">
           {error && <div className="alert">{error}</div>}
