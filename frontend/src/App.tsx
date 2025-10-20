@@ -1,0 +1,58 @@
+import { ChatHeader } from "./components/ChatHeader";
+import { ChatSidebar } from "./components/ChatSidebar";
+import { MessageInput } from "./components/MessageInput";
+import { MessageList } from "./components/MessageList";
+import { useChat } from "./hooks/useChat";
+
+function App() {
+  const {
+    sessions,
+    activeSessionId,
+    activeSession,
+    messages,
+    guardFeedback,
+    isLoadingSessions,
+    isSending,
+    error,
+    selectSession,
+    createNewSession,
+    refreshSessions,
+    sendUserMessage
+  } = useChat();
+
+  const lastUpdated = messages.at(-1)?.createdAt ?? activeSession?.updatedAt;
+
+  return (
+    <div className="app-shell">
+      <ChatSidebar
+        sessions={sessions}
+        activeSessionId={activeSessionId}
+        isLoading={isLoadingSessions}
+        onSelect={selectSession}
+        onCreate={createNewSession}
+      />
+      <main className="chat-area">
+        <ChatHeader
+          guard={guardFeedback}
+          isBusy={isSending}
+          lastUpdated={lastUpdated}
+          onRefresh={() => { void refreshSessions(); }}
+        />
+        <div className="chat-body">
+          {error && <div className="alert">{error}</div>}
+          {activeSessionId ? (
+            <MessageList messages={messages} isSending={isSending} />
+          ) : (
+            <p className="muted">正在初始化新的对话...</p>
+          )}
+        </div>
+        <MessageInput
+          disabled={isSending}
+          onSend={(content, options) => sendUserMessage(content, options)}
+        />
+      </main>
+    </div>
+  );
+}
+
+export default App;
