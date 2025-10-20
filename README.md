@@ -7,113 +7,150 @@
 * **检索增强生成 (RAG)**: 调用DART平台的向量检索接口，从知识库中查找与用户问题相关的内容，并将其融入提示词，以提升回答的专业性和准确性。
 * **提示词安全防护**: 内置安全检查模块，能够识别并拦截包含恶意指令（如提示词注入）的用户输入，保护大模型不被滥用。
 * **模块化代码框架**: 遵循软件工程规范，将项目解耦为API客户端、数据处理、安全防护、提示词构建等多个独立模块，便于团队协作和维护。
-* **命令行交互**: 提供一个简单易用的命令行界面（CLI），用户可以方便地与AI助手进行连续对话。
+
+
+本项目已从一个命令行工具重构为一个全栈Web应用，包含三个核心部分：
+
+  * **`frontend/`**: 一个Vite + React + TypeScript项目，作为用户交互的图形界面。
+  * **`server/`**: 一个FastAPI Python后端，负责暴露REST API，处理业务逻辑和持久化聊天记录。
+  * **`attack_defense_bot/`**: 核心的Python包，封装了所有与DART平台交互的RAG和安全逻辑（如`api_client`, `guard`等）。
 
 ## 目录结构
 
 ```
-attack_defense_bot/
-├── __init__.py         # 包初始化文件
-├── main.py             # 主程序入口，串联整体流程
-├── config.py           # 配置文件，用于存放API地址和Token
-├── api_client.py       # 封装对DART平台所有API的调用
-├── guard.py            # 安全防护模块，检测恶意输入
-├── data_processor.py   # RAG数据处理模块，提炼检索上下文
-├── prompt_builder.py   # RAG提示词构建模块
-└── requirements.txt    # 项目Python依赖列表
+se-practice-rag/
+├── attack_defense_bot/   # 核心RAG与安全逻辑包
+│   ├── __init__.py
+│   ├── api_client.py
+│   ├── guard.py
+│   └── ...
+├── frontend/             # 前端Vite + React应用
+│   ├── src/
+│   ├── package.json
+│   └── .env
+├── server/               # 后端FastAPI服务
+│   ├── __init__.py
+│   ├── main.py
+│   ├── database.py
+│   ├── api_models.py
+│   └── requirements.txt
+├── .env                  # 后端服务的环境变量
+├── .gitignore
+└── README.md
 ```
 
-## 安装与配置
+## 本地开发快速启动
 
-**重要提示：DART大模型平台部署在内网，因此在校外访问必须首先连接VPN。**
+本指南将指导您在本地同时运行后端API服务和前端Web界面。
 
-如果使用在命令行中测试，打开VPN软件，连接成功后可以通过以下命令测试网络连通性：
+**前提条件:**
+
+1.  已连接VPN（用于访问DART内网平台）。
+2.  已安装 `git` 和 `conda` / `python 3.10+`。
+3.  已安装 `node.js` (v18+)。
+
+### 步骤 1: 克隆仓库并安装依赖
 
 ```bash
-curl http://10.1.0.71:8000/
+# 1. 克隆仓库
+git clone https://github.com/Yima-Gu/se-practice-rag.git
+cd se-practice-rag
+
+# 2. (可选) 创建并激活Conda环境
+conda create -n rag python=3.10 -y
+conda activate rag
+
+# 3. 安装后端核心逻辑依赖
+pip install -r attack_defense_bot/requirements.txt
+
+# 4. 安装后端API服务依赖
+pip install -r server/requirements.txt
+
+# 5. 安装前端依赖
+cd frontend
+npm install
+cd ..
 ```
 
+### 步骤 2: 配置环境变量
 
-1.  **克隆仓库**
-    ```bash
-    git clone https://github.com/Yima-Gu/se-practice-rag.git
-    cd attack_defense_bot
-    ```
+本项目需要两个`.env`文件。
 
-2.  **安装依赖**
-    项目使用 `requirements.txt` 管理依赖。请运行以下命令安装：
-    ```bash
-    # 如果使用 conda 环境，建议先创建并激活一个新的环境
-    conda create -n rag python=3.10 -y
-    conda activate rag
-    pip install -r requirements.txt
-    ```
+**a. 后端配置 (在项目根目录创建 `.env`):**
 
-3.  **配置环境变量 (推荐方式)**
-    本项目使用 `.env` 文件来管理密钥和配置。
+```ini
+# .env (位于 se-practice-rag/.env)
+# DART平台配置
+BASE_URL="http://10.1.0.220:9002/api"
+DART_API_TOKEN="<你的个人Token或token_common>"
+DART_DB_TOKEN="token_common"
+DART_DB_NAME="common_dataset"
 
-    a. 首先，在项目**根目录**下创建一个名为 `.env` 的文件。
+# 后端服务配置 (用于CORS)
+CORS_ALLOW_ORIGINS="http://localhost:5173" # 允许前端开发服务器访问
+```
 
-    b. 然后，将以下内容复制到 `.env` 文件中，并填入你自己的配置信息：
-    ```ini
-    # .env
-    BASE_URL="http://10.1.0.220:9002/api"
-    DART_API_TOKEN="<你的个人Token或token_common>"
-    DART_DB_TOKEN="token_common"
-    DART_DB_NAME="common_dataset"
-    ```
-    > **重要**: `.gitignore` 文件已配置为忽略 `.env` 文件，所以你的个人Token不会被上传到代码仓库，请放心使用。
+**b. 前端配置 (在 `frontend/` 目录创建 `.env`):**
 
-    默认情况下，项目会使用课程提供的共享只读数据库：
+```ini
+# frontend/.env
+# VITE_API_BASE_URL 必须指向你本地运行的后端服务
+VITE_API_BASE_URL="http://localhost:8000"
+```
 
-    * **URL 前缀**: `http://10.1.0.220:9002/`
-    * **数据库名称**: `common_dataset`
-    * **共享 Token**: `token_common`（仅具备只读权限）
+> **重要**: `.gitignore` 文件已配置为忽略 `.env` 文件，所以你的个人Token不会被上传到代码仓库，请放心使用。
 
-    在 `.env` 中可以同时配置两个 token：
+### 步骤 3: 运行后端 (API 服务)
 
-    * `DART_API_TOKEN`：与对话接口交互时使用，建议填入个人 token，以便调用大模型。
-    * `DART_DB_TOKEN`：访问向量数据库时使用，若只需查询公共库可填写 `token_common`，若访问私人库请填写与该库绑定的 token。
-
-    如果你要操作自己的数据库（创建库、上传文件等），请将 `DART_API_TOKEN` 设置为个人 Token，并把 `DART_DB_NAME` 改为自己创建的库名。
-
-
-## 如何运行
-
-确保你的终端位于项目根目录（即 `attack_defense_bot` 文件夹的上一级），然后运行以下命令启动程序：
+**打开第一个终端**，确保您位于项目根目录 (`se-practice-rag/`)。
 
 ```bash
+# (如果使用Conda) 激活环境
+conda activate rag
+
+# 启动FastAPI服务
+# --reload 会在代码变更时自动重启
+uvicorn server.main:app --reload --port 8000
+```
+
+服务启动后，您应该能看到 `Uvicorn running on http://127.0.0.1:8000`。后端现在正在监听8000端口。
+
+### 步骤 4: 运行前端 (Web 界面)
+
+**打开第二个终端**，进入 `frontend` 目录。
+
+```bash
+cd frontend
+npm run dev
+```
+
+服务启动后，它会显示一个本地地址，通常是 `http://localhost:5173`。
+
+### 步骤 5: 访问应用
+
+打开您的本地浏览器，访问前端显示的地址（例如 `http://localhost:5173`）。
+
+您现在应该能看到前端界面，并且可以与后端服务（目前返回假数据）进行交互了。
+
+## (可选) 运行旧版命令行工具
+
+如果您想不启动Web服务，单独测试核心的`attack_defense_bot`包，可以运行旧的命令行入口：
+
+```bash
+# 确保在根目录并已激活环境
 python -m attack_defense_bot.main
 ```
-程序启动后，你就可以在命令行中输入问题与AI助手进行交互了。输入 exit 并回车即可退出程序。
 
 ## 前端 Web 界面
 
-`feat/03-frontend` 分支新增了一个位于 `frontend/` 目录下的 Vite + React + TypeScript 前端项目，用于提供图形化的安全问答体验：
-
-1. 安装依赖
-    ```bash
-    cd frontend
-    npm install
-    ```
-2. 配置前端环境变量，在 `frontend/.env` 中指定后端服务地址（默认为 `http://localhost:8000`）：
-    ```bash
-    VITE_API_BASE_URL="http://10.1.0.220:9002"
-    ```
-3. 启动开发服务器（默认端口 5173）：
-    ```bash
-    npm run dev
-    ```
+本项目包含一个位于 `frontend/` 目录下的 Vite + React + TypeScript 前端项目，用于提供图形化的安全问答体验。
 
 前端页面包含：
 
-* 左侧对话历史栏，可创建/切换会话并查看最近一轮消息摘要；
-* 右侧主聊窗，展示问答内容、命中的检索片段、守卫触发信息；
-* 底部输入区支持 temperature、topK、maxTokens 等高级参数调整。
+  * 左侧对话历史栏，可创建/切换会话并查看最近一轮消息摘要。
+  * 右侧主聊窗，展示问答内容、命中的检索片段、守卫触发信息。
+  * 底部输入区支持 temperature、topK、maxTokens 等高级参数调整。
 
-前端默认以 `credentials: include` 携带 cookie，可与后端登录态或 API 网关集成。若需跨域访问，请在后端开启相应的 CORS 白名单。
-
----
 
 ## DART API 快速参考
 
