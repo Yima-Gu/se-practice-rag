@@ -1,11 +1,12 @@
 # Attack Defense Bot - 软件工程探索与实践大作业
 
-本项目是《2025软件工程探索与实践》课程的大作业，旨在构建一个基于DART大模型平台的、具备检索增强生成（RAG）能力和安全防护功能的网络安全知识问答AI助手。
+本项目是《2025软件工程探索与实践》课程的大作业，旨在构建一个基于DART大模型平台的、具备检索增强生成（RAG）能力和安全防护功能的网络安全知识问答AI助手。当前版本已经引入多智能体编排，将安全守护、检索、推理分层实现。
 
 ## 核心功能
 
 * **检索增强生成 (RAG)**: 调用DART平台的向量检索接口，从知识库中查找与用户问题相关的内容，并将其融入提示词，以提升回答的专业性和准确性。
 * **提示词安全防护**: 内置安全检查模块，能够识别并拦截包含恶意指令（如提示词注入）的用户输入，保护大模型不被滥用。
+* **多智能体编排**: 新增安全、检索、回答三个智能体与主控调度器，串联完整的安全审查 -> 检索 -> CoT 推理流程，后端仅需调用单一入口。
 * **模块化代码框架**: 遵循软件工程规范，将项目解耦为API客户端、数据处理、安全防护、提示词构建等多个独立模块，便于团队协作和维护。
 
 
@@ -22,8 +23,15 @@ se-practice-rag/
 ├── attack_defense_bot/   # 核心RAG与安全逻辑包
 │   ├── __init__.py
 │   ├── api_client.py
+│   ├── config.py
+│   ├── data_processor.py
 │   ├── guard.py
-│   └── ...
+│   ├── main.py            # CLI 演示入口，现已调用 orchestrator
+│   ├── prompt_builder.py  # CoT 模板构建器
+│   ├── answer_agent.py    # 思考智能体
+│   ├── retrieval_agent.py # 数据库检索智能体
+│   ├── security_agent.py  # 安全检查智能体
+│   └── orchestrator.py    # 主控智能体，对外统一入口
 ├── frontend/             # 前端Vite + React应用
 │   ├── src/
 │   ├── package.json
@@ -132,9 +140,9 @@ npm run dev
 
 您现在应该能看到前端界面，并且可以与后端服务（目前返回假数据）进行交互了。
 
-## (可选) 运行旧版命令行工具
+## (可选) 运行命令行演示工具
 
-如果您想不启动Web服务，单独测试核心的`attack_defense_bot`包，可以运行旧的命令行入口：
+如果您想不启动Web服务，单独测试核心的 `attack_defense_bot` 包，可以运行命令行入口。该入口已经升级为调用多智能体工作流：
 
 ```bash
 # 确保在根目录并已激活环境
@@ -151,6 +159,17 @@ python -m attack_defense_bot.main
   * 右侧主聊窗，展示问答内容、命中的检索片段、守卫触发信息。
   * 底部输入区支持 temperature、topK、maxTokens 等高级参数调整。
 
+## 多智能体工作流总览
+
+最新版本对 `attack_defense_bot/` 进行了重构，以落地「输入检查 -> 检索 -> 思考 -> 输出」的多智能体架构（对应上方蓝图示意图）。整体流程如下：
+
+1. **安全检查智能体 (`security_agent.py`)**: 调用原有 `guard.validate_user_input`，判断是否命中黑名单关键词，并返回结构化的安全结果。
+2. **数据库检索智能体 (`retrieval_agent.py`)**: 读取 `config.py` 中的数据库配置，使用 `api_client.search_documents` 搜索相关上下文，然后通过 `data_processor.extract_context` 提取文本片段。
+3. **思考智能体 (`answer_agent.py`)**: 基于 `prompt_builder.build_cot_prompt` 构造 Chain-of-Thought 模板，将检索到的上下文传给大模型接口 `api_client.get_dialogue` 生成最终回答。
+4. **主智能体 (`orchestrator.py`)**: 串联以上模块，对外提供 `run_agent_workflow` 这一入口函数，封装安全结果、检索列表与最终回答。
+
+后端 `server/main.py` 的 `/api/chat` 路由如今只需调用 `run_agent_workflow`，即可得到标准化的答案、检索与安全反馈；CLI 入口 `attack_defense_bot/main.py` 亦复用该流程。
+
 
 ## DART API 快速参考
 
@@ -164,7 +183,7 @@ python -m attack_defense_bot.main
 | 查询文件 | `GET /api/databases/:database_name/files` | `list_files(db_name, offset, limit)` | 支持设置分页参数。 |
 | 删除文件 | `DELETE /api/databases/:database_name/files/:file_id` | `delete_file(file_id, db_name)` | 只能删除自己库中的文件。 |
 | 相似检索 | `POST /api/databases/:database_name/search` | `search_documents(query, db_name, top_k, metric_type, score_threshold, expr)` | 返回与查询最相似的文本片段。 |
-| 大模型对话 | `POST /api/dialogue` | `get_dialogue(user_input, custom_prompt, temperature, max_tokens)` | `custom_prompt` 可放置安全规则或系统指令。 |
+| 大模型对话 | `POST /api/dialogue` | `get_dialogue(user_input, custom_prompt, temperature, max_tokens)` | CLI/后端通过 CoT 模板调用该接口。 |
 
 > **提示**: 使用共享数据库 token (`token_common`) 时，只能对 `common_dataset` 做检索和查阅，无法上传或删除文件；如需完整权限，请改用个人 token 并创建自有数据库，并在 `.env` 中同时更新 `DART_API_TOKEN` 与 `DART_DB_TOKEN`。
 

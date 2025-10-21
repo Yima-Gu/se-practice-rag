@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import api_models as models
 from .database import init_db
+from attack_defense_bot.orchestrator import run_agent_workflow
 
 APP_TITLE = "Attack Defense Bot Backend"
 APP_DESCRIPTION = "Early scaffold that exposes placeholder APIs for the front-end."
@@ -134,31 +135,56 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
                 messages=[],
             )
             _sessions[session.id] = session
+        session_id = session.id
 
-        now = _now_iso()
-        user_message = models.ChatMessage(
-            id=str(uuid4()),
-            role="user",
-            content=user_input,
-            createdAt=now,
+    user_message = models.ChatMessage(
+        id=str(uuid4()),
+        role="user",
+        content=user_input,
+        createdAt=_now_iso(),
+    )
+
+    workflow_result = run_agent_workflow(
+        user_input=user_input,
+        top_k=payload.topK or 3,
+        temperature=payload.temperature or 0.7,
+        max_tokens=payload.maxTokens or 1000,
+    )
+
+    guard_state = workflow_result.get("guard", {})
+    guard_feedback = models.GuardFeedback(
+        safe=guard_state.get("is_safe", True),
+        reason=None if guard_state.get("is_safe", True) else guard_state.get("message"),
+    )
+
+    retrievals_raw = workflow_result.get("retrievals", [])
+    retrievals = [
+        models.RetrievalContext(
+            id=f"context-{index}",
+            snippet=context,
         )
-        assistant_message = models.ChatMessage(
-            id=str(uuid4()),
-            role="assistant",
-            content="这是一个固定的假回复。后续版本会接入真实的模型推理。",
-            createdAt=_now_iso(),
-        )
-        session.messages.extend([user_message, assistant_message])
+        for index, context in enumerate(retrievals_raw, start=1)
+    ]
+
+    assistant_message = models.ChatMessage(
+        id=str(uuid4()),
+        role="assistant",
+        content=workflow_result.get("answer", ""),
+        createdAt=_now_iso(),
+    )
+
+    with _lock:
+        session = _sessions[session_id]
+        session.messages.append(user_message)
+        session.messages.append(assistant_message)
         session.updatedAt = assistant_message.createdAt
         session.lastMessagePreview = assistant_message.content[:60]
-
         summary = _session_to_summary(session)
 
-    guard = models.GuardFeedback(safe=True)
     return models.SendMessageResult(
         chatId=session.id,
         session=summary,
         messages=session.messages,
-        guard=guard,
-        retrievals=[],
+        guard=guard_feedback,
+        retrievals=retrievals,
     )
