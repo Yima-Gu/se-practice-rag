@@ -1,40 +1,29 @@
-"""CLI entry point wiring search, processing, prompt building, and dialogue."""
+"""CLI entry point leveraging the multi-agent orchestrator."""
 
 try:  # Allow execution via `python -m attack_defense_bot.main`
-    from . import api_client, data_processor, guard, prompt_builder
+    from . import orchestrator
 except ImportError:  # Fallback when run as a script directly
-    import api_client  # type: ignore
-    import data_processor  # type: ignore
-    import guard  # type: ignore
-    import prompt_builder  # type: ignore
+    import orchestrator  # type: ignore
 
 
 def run_bot(user_input: str) -> None:
-    """Execute the RAG workflow for a single user query."""
-    is_safe, message = guard.validate_user_input(user_input)
-    if not is_safe:
-        print(f"系统检测到不安全输入: {message}")
+    """Execute the agent workflow for a single user query."""
+    workflow_result = orchestrator.run_agent_workflow(user_input)
+
+    guard_state = workflow_result.get("guard", {})
+    if guard_state.get("is_guard_triggered"):
+        print(f"系统检测到不安全输入: {workflow_result['answer']}")
         return
 
-    print("正在检索相关知识...")
-    search_results = api_client.search_documents(user_input)
+    print("-------------智能体检索到的上下文--------------")
+    for index, context in enumerate(workflow_result.get("retrievals", []), start=1):
+        print(f"[{index}] {context[:200]}")
+    if not workflow_result.get("retrievals"):
+        print("暂无可用上下文。")
+    print("------------------------------------------------")
 
-    contexts = data_processor.extract_context(search_results, user_input)
-
-    final_prompt = prompt_builder.build_prompt(user_input, contexts)
-    
-    print("-------------最终构建的Prompt--------------")
-    print(final_prompt)
-    print("-----------------------------------------")
-
-    print("正在请求大模型...")
-    dialogue_response = api_client.get_dialogue(final_prompt)
-
-    if dialogue_response and dialogue_response.get("status") == "success":
-        print("\nAI助手回答:")
-        print(dialogue_response.get("response"))
-    else:
-        print("获取AI助手回答失败。")
+    print("AI助手回答:")
+    print(workflow_result.get("answer", ""))
 
 
 if __name__ == "__main__":
