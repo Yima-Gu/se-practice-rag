@@ -29,3 +29,24 @@ Thumbs.db
 *.log
 
 data/
+# frontend build files
+dist/
+build/
+node_modules/
+
+# beamer
+*.aux
+*.bbl
+*.blg
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.tex~
+*.backup
+
