@@ -18,11 +18,11 @@
 }
 % ---------------------------------
 
-\author{顾一马 \quad 司路阳 \quad 潘翔羽}
+\author{顾一马}
 \title{Attack Defense Bot 项目进展汇报}
 \subtitle{基于 RAG 与安全守护的网络安全助手}
 \institute{清华大学未央书院 \; 未央-软件31}
-\date{\today}
+\date{2025年10月29日}
 \usepackage{Tsinghua} % 注意：编译环境中缺少 Tsinghua.sty 样式文件，已将其注释以确保文档能够编译。
 % 这将导致演示文稿使用 Beamer 的默认主题。
 
@@ -62,6 +62,7 @@
     \item 名称：Attack Defense Bot — 基于RAG与安全守护的网络安全知识问答助手
     \item 目标：构建一个面向校内 DART 大模型平台的检索增强生成（RAG）系统，并内置提示词安全防护
     \item 三大子系统：前端（Vite+React）、后端（FastAPI）、核心逻辑包（\texttt{attack\_defense\_bot}）
+    \item 跨平台开发：windows/macOS/Linux 均可运行
   \end{itemize}
 \end{frame}
 
@@ -146,27 +147,18 @@
 \section{问题与风险}
 \begin{frame}{当前问题与风险}
   \begin{itemize}
-    \item 依赖 DART 内网平台：需要 VPN 与有效 Token，外部评审/部署受限
-    \item 数据库权限：共享 token 无法做写入，团队测试需分配个人 token
     \item 安全策略：目前为规则/黑名单为主，需进一步增强（对抗性提示词检测、基于模型的安全评估）
     \item 测试覆盖率不足：需要补充单元与集成测试，避免集成回归
   \end{itemize}
 \end{frame}
 
 \section{下一步计划}
-\begin{frame}{短期计划（2~4周）}
+\begin{frame}{短期计划（1周）}
   \begin{enumerate}
     \item 优化前端：展示检索命中片段与守卫详情、改进会话管理体验
     \item 安全评估：引入对抗式测试样例并改进守卫策略
-  \end{enumerate}
-\end{frame}
-
-\begin{frame}{中期计划（1~2周）}
-  \begin{itemize}
-    \item 集成真实 DART 个人 token，支持用户上传与管理数据库（权限控制）
     \item 性能优化：减少检索延迟、优化 prompt 长度与模型调用成本
-    \item 撰写技术报告与代码文档，准备答辩材料
-  \end{itemize}
+  \end{enumerate}
 \end{frame}
 
 \section{总结}

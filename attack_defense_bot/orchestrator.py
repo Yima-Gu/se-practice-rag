@@ -13,6 +13,7 @@ def run_agent_workflow(
     security_result = security_agent.run_security_check(user_input)
     if not security_result["is_safe"]:
         return {
+            "status": "guard_blocked",
             "answer": security_result["message"],
             "retrievals": [],
             "guard": security_result,
@@ -28,6 +29,7 @@ def run_agent_workflow(
     )
 
     return {
+        "status": thinking_result["status"],
         "answer": thinking_result["answer"],
         "retrievals": retrieved_contexts,
         "guard": security_result,
