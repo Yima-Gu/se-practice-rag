@@ -10,9 +10,15 @@ def run_bot(user_input: str) -> None:
     """Execute the agent workflow for a single user query."""
     workflow_result = orchestrator.run_agent_workflow(user_input)
 
+    status = workflow_result.get("status")
     guard_state = workflow_result.get("guard", {})
-    if guard_state.get("is_guard_triggered"):
+    if status == "guard_blocked" or guard_state.get("is_guard_triggered"):
         print(f"系统检测到不安全输入: {workflow_result['answer']}")
+        return
+
+    if status != "success":
+        print("模型接口暂不可用，返回预置演示回答。")
+        print("您好！这是预置的演示回答，后端尚未接入真实模型。")
         return
 
     print("-------------智能体检索到的上下文--------------")

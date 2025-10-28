@@ -75,11 +75,15 @@ def _seed_sample_data() -> None:
         _sessions[session.id] = session
 
 
+ENABLE_DEMO_SESSION = os.getenv("ENABLE_DEMO_SESSION", "false").lower() in {"1", "true", "yes"}
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     """Initialise persistent storage and bootstrap demo data."""
     init_db()
-    _seed_sample_data()
+    if ENABLE_DEMO_SESSION:
+        _seed_sample_data()
 
 
 @app.get("/api/chats", response_model=List[models.ChatSessionSummary])
@@ -152,9 +156,10 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
     )
 
     guard_state = workflow_result.get("guard", {})
+    guard_safe = guard_state.get("is_safe", True)
     guard_feedback = models.GuardFeedback(
-        safe=guard_state.get("is_safe", True),
-        reason=None if guard_state.get("is_safe", True) else guard_state.get("message"),
+        safe=guard_safe,
+        reason=None if guard_safe else guard_state.get("message"),
     )
 
     retrievals_raw = workflow_result.get("retrievals", [])
@@ -164,12 +169,17 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
             snippet=context,
         )
         for index, context in enumerate(retrievals_raw, start=1)
-    ]
+    ] if guard_safe and workflow_result.get("status") == "success" else []
+
+    status = workflow_result.get("status")
+    assistant_content = workflow_result.get("answer", "")
+    if guard_safe and status != "success":
+        assistant_content = "您好！这是预置的演示回答，后端尚未接入真实模型。"
 
     assistant_message = models.ChatMessage(
         id=str(uuid4()),
         role="assistant",
-        content=workflow_result.get("answer", ""),
+        content=assistant_content,
         createdAt=_now_iso(),
     )
 
