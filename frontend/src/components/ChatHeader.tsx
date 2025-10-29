@@ -11,7 +11,7 @@ export function ChatHeader({ guard, isBusy, lastUpdated, onRefresh }: Props) {
   const guardMessage = guard
     ? guard.safe
       ? "安全策略已生效"
-      : `触发安全策略：${guard.reason ?? "未知原因"}`
+      : `触发安全策略（等级 ${guard.level ?? "未知"}）：${guard.message ?? guard.reason ?? "未知原因"}`
     : "安全检查已启用";
 
   return (

@@ -157,9 +157,13 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
 
     guard_state = workflow_result.get("guard", {})
     guard_safe = guard_state.get("is_safe", True)
+    guard_level = guard_state.get("risk_level", 0)
+    guard_message = guard_state.get("message")
     guard_feedback = models.GuardFeedback(
         safe=guard_safe,
-        reason=None if guard_safe else guard_state.get("message"),
+        level=guard_level,
+        message=guard_message,
+        reason=None if guard_safe else guard_message,
     )
 
     retrievals_raw = workflow_result.get("retrievals", [])
@@ -182,6 +186,8 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
         content=assistant_content,
         createdAt=_now_iso(),
     )
+    if guard_level > 0:
+        assistant_message.guard = guard_feedback
 
     with _lock:
         session = _sessions[session_id]

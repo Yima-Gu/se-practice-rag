@@ -9,6 +9,8 @@ export interface RetrievalContext {
 
 export interface GuardFeedback {
   safe: boolean;
+  level: number;
+  message?: string;
   reason?: string;
 }
 

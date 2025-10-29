@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 
 class GuardFeedback(BaseModel):
     safe: bool = True
+    level: int = 0
+    message: Optional[str] = None
     reason: Optional[str] = None
 
 
