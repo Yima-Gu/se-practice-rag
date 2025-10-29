@@ -33,7 +33,7 @@ export function MessageList({ messages, isSending }: Props) {
           )}
           {message.guard && !message.guard.safe && (
             <div className="message-guard alert">
-              {typeof message.guard.level === "number" ? `风险等级 ${message.guard.level}：` : null}
+              {message.guard.level > 0 ? `风险等级 ${message.guard.level}：` : null}
               {message.guard.message ?? message.guard.reason ?? "命中安全策略"}
             </div>
           )}

@@ -23,7 +23,7 @@ def run_agent_workflow(
         }
 
     if risk_level == 1:
-        if not sanitized_input:
+        if user_input and not sanitized_input.strip():
             return {
                 "status": "guard_warning",
                 "answer": security_result["message"],
