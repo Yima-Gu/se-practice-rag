@@ -18,12 +18,16 @@ from attack_defense_bot.orchestrator import run_agent_workflow
 APP_TITLE = "Attack Defense Bot Backend"
 APP_DESCRIPTION = "Early scaffold that exposes placeholder APIs for the front-end."
 
-_default_origin = "http://localhost:5173"
-_allowed_origins = {
-    origin.strip()
-    for origin in os.getenv("CORS_ALLOW_ORIGINS", _default_origin).split(",")
-    if origin.strip()
-}
+_default_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+_raw_origins = os.getenv("CORS_ALLOW_ORIGINS")
+if _raw_origins:
+    _allowed_origins = {
+        origin.strip()
+        for origin in _raw_origins.split(",")
+        if origin.strip()
+    }
+else:
+    _allowed_origins = set(_default_origins)
 
 app = FastAPI(title=APP_TITLE, description=APP_DESCRIPTION)
 app.add_middleware(
@@ -157,9 +161,13 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
 
     guard_state = workflow_result.get("guard", {})
     guard_safe = guard_state.get("is_safe", True)
+    guard_level = guard_state.get("risk_level", 0)
+    guard_message = guard_state.get("message")
     guard_feedback = models.GuardFeedback(
         safe=guard_safe,
-        reason=None if guard_safe else guard_state.get("message"),
+        level=guard_level,
+        message=guard_message,
+        reason=None if guard_safe else guard_message,
     )
 
     retrievals_raw = workflow_result.get("retrievals", [])
@@ -182,6 +190,8 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
         content=assistant_content,
         createdAt=_now_iso(),
     )
+    if guard_level > 0:
+        assistant_message.guard = guard_feedback
 
     with _lock:
         session = _sessions[session_id]

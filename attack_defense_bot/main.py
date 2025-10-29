@@ -12,9 +12,13 @@ def run_bot(user_input: str) -> None:
 
     status = workflow_result.get("status")
     guard_state = workflow_result.get("guard", {})
-    if status == "guard_blocked" or guard_state.get("is_guard_triggered"):
+    risk_level = guard_state.get("risk_level", 0)
+    if status == "guard_blocked" or risk_level == 2:
         print(f"系统检测到不安全输入: {workflow_result['answer']}")
         return
+
+    if risk_level == 1:
+        print(f"安全提示: {guard_state.get('message', '检测到可疑指令，已尝试过滤。')}")
 
     if status != "success":
         print("模型接口暂不可用，返回预置演示回答。")
