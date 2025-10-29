@@ -57,7 +57,7 @@ def run_critique(
         }
 
     is_good = bool(verdict.get("is_good", True))
-    feedback = str(verdict.get("feedback", "回答符合要求")) or "回答符合要求"
+    feedback = str(verdict.get("feedback", "")) or "回答符合要求"
     return {
         "is_good": is_good,
         "feedback": feedback,

@@ -20,8 +20,8 @@ def _run_reasoning_with_critique(
     )
 
     critique_summary: Dict[str, object] = {
-        "is_good": initial_result.get("status") == "success",
-        "feedback": "质检默认通过",
+        "is_good": None,
+        "feedback": "质检尚未执行",
         "was_revised": False,
     }
 
@@ -36,7 +36,7 @@ def _run_reasoning_with_critique(
     critique_summary.update(critique_result)
 
     if not bool(critique_result.get("is_good", True)):
-        feedback = str(critique_result.get("feedback", "请修订答案")) or "请修订答案"
+        feedback = str(critique_result.get("feedback", "")) or "请修订答案"
         revised_result = answer_agent.run_thinking(
             user_input=question,
             contexts=contexts,
@@ -119,8 +119,8 @@ def run_agent_workflow(
     )
 
     return {
-        "status": thinking_result["status"],
-        "answer": thinking_result["answer"],
+        "status": thinking_result.get("status", "error"),
+        "answer": thinking_result.get("answer", ""),
         "retrievals": retrieved_contexts,
         "guard": security_result,
         "critique": critique_summary,
