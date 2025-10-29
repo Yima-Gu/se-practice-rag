@@ -18,12 +18,16 @@ from attack_defense_bot.orchestrator import run_agent_workflow
 APP_TITLE = "Attack Defense Bot Backend"
 APP_DESCRIPTION = "Early scaffold that exposes placeholder APIs for the front-end."
 
-_default_origin = "http://localhost:5173"
-_allowed_origins = {
-    origin.strip()
-    for origin in os.getenv("CORS_ALLOW_ORIGINS", _default_origin).split(",")
-    if origin.strip()
-}
+_default_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+_raw_origins = os.getenv("CORS_ALLOW_ORIGINS")
+if _raw_origins:
+    _allowed_origins = {
+        origin.strip()
+        for origin in _raw_origins.split(",")
+        if origin.strip()
+    }
+else:
+    _allowed_origins = set(_default_origins)
 
 app = FastAPI(title=APP_TITLE, description=APP_DESCRIPTION)
 app.add_middleware(
