@@ -1,3 +1,6 @@
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
 import type { ChatMessage } from "../types";
 
 interface Props {
@@ -14,7 +17,9 @@ export function MessageList({ messages, isSending }: Props) {
             <span className="message-role">{formatRole(message.role)}</span>
             <time className="message-time">{new Date(message.createdAt).toLocaleString()}</time>
           </header>
-          <p className="message-body">{message.content}</p>
+          <ReactMarkdown className="message-body" remarkPlugins={[remarkGfm]}>
+            {message.content}
+          </ReactMarkdown>
           {message.contexts && message.contexts.length > 0 && (
             <details className="message-contexts">
               <summary>检索到的上下文</summary>
