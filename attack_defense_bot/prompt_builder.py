@@ -1,13 +1,11 @@
 """Prompt templates for orchestrated agents."""
 
 
-def build_cot_prompt(user_input: str, contexts: list[str]) -> str:
+def build_cot_prompt(user_input: str, contexts: list[str], critique_feedback: str | None = None) -> str:
     """Construct a chain-of-thought style prompt for the answer agent."""
-    if not contexts:
-        return user_input
-
-    context_str = "\n---\n".join(contexts)
-    prompt = f"""
+    if contexts:
+        context_str = "\n---\n".join(contexts)
+        prompt = f"""
 你是一名专业的网络安全助教。请严格遵循以下步骤来回答用户的问题：
 
 1. **分析问题**: 仔细阅读用户的问题：“{user_input}”。
@@ -25,5 +23,13 @@ def build_cot_prompt(user_input: str, contexts: list[str]) -> str:
 
 请开始你的回答：
 """.strip()
+    else:
+        prompt = user_input.strip()
+
+    if critique_feedback:
+        prompt = (
+            f"{prompt}\n\n---\n质检反馈：{critique_feedback}\n"
+            "请结合上述反馈修订你的最终回答，直接输出修订后的答案。"
+        )
 
     return prompt
