@@ -18,7 +18,12 @@ class Database:
         self.init_database()
     
     def get_connection(self) -> sqlite3.Connection:
-        """Get a database connection."""
+        """
+        Get a database connection.
+        
+        Note: For simple applications, creating a connection per operation is acceptable.
+        For high-traffic production use, consider implementing connection pooling.
+        """
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         return conn

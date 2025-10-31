@@ -35,8 +35,13 @@ export const useChat = (sessionId?: string): UseChatReturn => {
 
     try {
       // Add user message immediately to UI
+      // Use crypto.randomUUID() for better unique IDs, fallback to timestamp
+      const messageId = typeof crypto !== 'undefined' && crypto.randomUUID 
+        ? crypto.randomUUID() 
+        : `temp-${Date.now()}-${Math.random()}`;
+      
       const userMessage: Message = {
-        id: Date.now(),
+        id: Date.now(), // Server will provide actual ID
         role: 'user',
         content,
         timestamp: new Date().toISOString(),

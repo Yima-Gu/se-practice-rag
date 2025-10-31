@@ -12,12 +12,19 @@ from datetime import datetime
 
 from database import Database
 
+# Rating constants
+RATING_THUMBS_UP = "thumbs_up"
+RATING_THUMBS_DOWN = "thumbs_down"
+
+# Follow-up prompt template
+FOLLOW_UP_PROMPT = "抱歉，请问我的回答有什么问题？能告诉我哪里不够清楚或不准确吗？"
+
 app = FastAPI(title="RAG Chatbot API")
 
 # Enable CORS for frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify exact origins
+    allow_origins=["*"],  # TODO: In production, restrict to specific domains
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -70,7 +77,7 @@ def answer_agent(prompt: str, context: str = "") -> str:
     # This is a mock implementation
     # In production, integrate with the DART API
     if "追问" in context or "follow" in context.lower():
-        return "抱歉，请问我的回答有什么问题？能告诉我哪里不够清楚或不准确吗？"
+        return FOLLOW_UP_PROMPT
     
     return f"这是对'{prompt}'的回答。(这是一个模拟回答，实际应该调用DART API)"
 
@@ -149,10 +156,10 @@ async def submit_feedback(request: FeedbackRequest):
     """
     try:
         # Validate rating
-        if request.rating not in ["thumbs_up", "thumbs_down"]:
+        if request.rating not in [RATING_THUMBS_UP, RATING_THUMBS_DOWN]:
             raise HTTPException(
                 status_code=400,
-                detail="Rating must be 'thumbs_up' or 'thumbs_down'"
+                detail=f"Rating must be '{RATING_THUMBS_UP}' or '{RATING_THUMBS_DOWN}'"
             )
         
         # Get the original message to check if it exists
@@ -170,7 +177,7 @@ async def submit_feedback(request: FeedbackRequest):
         follow_up_message = None
         
         # If thumbs down, generate and store a follow-up question
-        if request.rating == "thumbs_down":
+        if request.rating == RATING_THUMBS_DOWN:
             # Generate follow-up question using answer agent
             follow_up_content = answer_agent(
                 prompt="",
