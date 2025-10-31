@@ -4,6 +4,7 @@ import type {
   SendMessagePayload,
   SendMessageResult
 } from "../types";
+import type { FeedbackPayload, FeedbackResponse } from "../types";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -66,5 +67,12 @@ export async function sendMessage(
   return request<SendMessageResult>(`${BASE_URL}/api/chat`, {
     method: "POST",
     body: JSON.stringify(payload)
+  });
+}
+
+export async function postFeedback(payload: FeedbackPayload): Promise<FeedbackResponse> {
+  return request<FeedbackResponse>(`${BASE_URL}/api/feedback`, {
+    method: "POST",
+    body: JSON.stringify(payload),
   });
 }

@@ -1,14 +1,30 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useState } from "react";
 
 import type { ChatMessage } from "../types";
 
 interface Props {
   messages: ChatMessage[];
   isSending: boolean;
+  onFeedback?: (messageId: string, rating: "up" | "down") => Promise<void> | void;
 }
 
-export function MessageList({ messages, isSending }: Props) {
+export function MessageList({ messages, isSending, onFeedback }: Props) {
+  const [clickedKeys, setClickedKeys] = useState<Record<string, boolean>>({});
+
+  function animateClick(id: string, rating: "up" | "down") {
+    const key = `${id}-${rating}`;
+    setClickedKeys((prev) => ({ ...prev, [key]: true }));
+    window.setTimeout(() =>
+      setClickedKeys((prev) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      }),
+      300
+    );
+  }
   return (
     <section className="message-list">
       {messages.map((message) => (
@@ -40,6 +56,32 @@ export function MessageList({ messages, isSending }: Props) {
             <div className="message-guard alert">
               {message.guard.level > 0 ? `风险等级 ${message.guard.level}：` : null}
               {message.guard.message ?? message.guard.reason ?? "命中安全策略"}
+            </div>
+          )}
+          {message.role === "assistant" && (
+            <div className="message-actions">
+              <button
+                type="button"
+                aria-label="thumbs-up"
+                className={clickedKeys[`${message.id}-up`] ? "btn-clicked" : ""}
+                onClick={() => {
+                  animateClick(message.id, "up");
+                  void onFeedback?.(message.id, "up");
+                }}
+              >
+                👍
+              </button>
+              <button
+                type="button"
+                aria-label="thumbs-down"
+                className={clickedKeys[`${message.id}-down`] ? "btn-clicked" : ""}
+                onClick={() => {
+                  animateClick(message.id, "down");
+                  void onFeedback?.(message.id, "down");
+                }}
+              >
+                👎
+              </button>
             </div>
           )}
         </article>

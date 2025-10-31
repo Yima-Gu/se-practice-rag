@@ -5,6 +5,7 @@ import {
   fetchSessions,
   sendMessage as sendChatMessage
 } from "../services/chatApi";
+import { postFeedback } from "../services/chatApi";
 import type {
   ChatMessage,
   ChatSessionSummary,
@@ -29,6 +30,7 @@ interface UseChatResult {
   createNewSession: (title?: string) => Promise<void>;
   refreshSessions: () => Promise<void>;
   sendUserMessage: (content: string, options?: SendOptions) => Promise<void>;
+  sendFeedback: (messageId: string, rating: "up" | "down") => Promise<void>;
   activeSession?: ChatSessionSummary | null;
 }
 
@@ -151,6 +153,33 @@ export function useChat(): UseChatResult {
     [activeSessionId, activeSession]
   );
 
+  const sendFeedback = useCallback(async (messageId: string, rating: "up" | "down") => {
+    if (!messageId) return;
+    setError(null);
+    try {
+      const payload = {
+        chatId: activeSessionId,
+        messageId,
+        rating,
+      };
+      const res = await postFeedback(payload);
+      if (res?.followUp) {
+        setMessages((prev: ChatMessage[]) => [...prev, res.followUp as ChatMessage]);
+        // update sessions summary for active session
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === activeSessionId
+              ? { ...s, updatedAt: res.followUp!.createdAt, lastMessagePreview: res.followUp!.content.slice(0, 60) }
+              : s
+          )
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "提交反馈失败";
+      setError(message);
+    }
+  }, [activeSessionId]);
+
   useEffect(() => {
     void refreshSessions();
   }, [refreshSessions]);
@@ -180,6 +209,7 @@ export function useChat(): UseChatResult {
     createNewSession,
     refreshSessions,
     sendUserMessage,
+    sendFeedback,
     activeSession
   };
 }

@@ -18,6 +18,7 @@ function App() {
     createNewSession,
     refreshSessions,
     sendUserMessage
+    , sendFeedback
   } = useChat();
 
   const lastUpdated = messages.at(-1)?.createdAt ?? activeSession?.updatedAt;
@@ -41,7 +42,7 @@ function App() {
         <div className="chat-body">
           {error && <div className="alert">{error}</div>}
           {activeSessionId ? (
-            <MessageList messages={messages} isSending={isSending} />
+            <MessageList messages={messages} isSending={isSending} onFeedback={sendFeedback} />
           ) : (
             <p className="muted">正在初始化新的对话...</p>
           )}
