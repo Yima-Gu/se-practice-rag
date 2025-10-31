@@ -7,20 +7,32 @@
 * **检索增强生成 (RAG)**: 调用DART平台的向量检索接口，从知识库中查找与用户问题相关的内容，并将其融入提示词，以提升回答的专业性和准确性。
 * **提示词安全防护**: 内置安全检查模块，能够识别并拦截包含恶意指令（如提示词注入）的用户输入，保护大模型不被滥用。
 * **模块化代码框架**: 遵循软件工程规范，将项目解耦为API客户端、数据处理、安全防护、提示词构建等多个独立模块，便于团队协作和维护。
-* **命令行交互**: 提供一个简单易用的命令行界面（CLI），用户可以方便地与AI助手进行连续对话。
+* **主动反馈闭环**: 实现了完整的用户反馈系统，支持👍/👎评价。当用户点击👎时，系统会主动追问原因，将高质量反馈存入数据库，用于持续改进。
+* **Web界面**: 提供了友好的Web界面和命令行界面（CLI），用户可以通过浏览器或命令行方便地与AI助手进行交互。
 
 ## 目录结构
 
 ```
-attack_defense_bot/
-├── init.py         # 包初始化文件
-├── main.py             # 主程序入口，串联整体流程
-├── config.py           # 配置文件，用于存放API地址和Token
-├── api_client.py       # 封装对DART平台所有API的调用
-├── guard.py            # 安全防护模块，检测恶意输入
-├── data_processor.py   # RAG数据处理模块，提炼检索上下文
-├── prompt_builder.py   # RAG提示词构建模块
-└── requirements.txt    # 项目Python依赖列表
+se-practice-rag/
+├── server/                   # 后端服务
+│   ├── database.py          # 数据库模块（消息和反馈存储）
+│   ├── main.py              # FastAPI主服务器
+│   └── requirements.txt     # Python依赖
+├── src/                      # 前端源代码
+│   ├── components/          # React组件
+│   │   └── MessageList.tsx  # 消息列表组件（含反馈按钮）
+│   ├── hooks/               # React Hooks
+│   │   └── useChat.ts       # 聊天和反馈逻辑Hook
+│   ├── App.tsx              # 主应用组件
+│   └── index.tsx            # 应用入口
+├── public/                   # 静态资源
+│   └── index.html           # HTML模板
+├── demo.html                 # 独立演示页面
+├── test_feedback.py          # 反馈功能测试脚本
+├── package.json              # 前端依赖配置
+├── tsconfig.json             # TypeScript配置
+├── IMPLEMENTATION.md         # 实现文档
+└── README.md                 # 本文件
 ```
 
 ## 安装与配置
@@ -69,12 +81,45 @@ curl http://10.1.0.71:8000/
 
 ## 如何运行
 
-确保你的终端位于项目根目录（即 `attack_defense_bot` 文件夹的上一级），然后运行以下命令启动程序：
+### 后端服务
+
+确保你的终端位于项目根目录，然后运行以下命令启动后端服务：
 
 ```bash
-python -m attack_defense_bot.main
+cd server
+pip install -r requirements.txt
+python main.py
 ```
-程序启动后，你就可以在命令行中输入问题与AI助手进行交互了。输入 exit 并回车即可退出程序。
+
+后端服务将在 http://localhost:8000 启动。访问 http://localhost:8000/docs 可查看API文档。
+
+### 前端应用
+
+#### 方式1: 使用React开发服务器
+
+```bash
+npm install
+npm start
+```
+
+前端应用将在 http://localhost:3000 启动。
+
+#### 方式2: 使用独立演示页面
+
+```bash
+# 在项目根目录启动简单HTTP服务器
+python -m http.server 3000
+```
+
+然后在浏览器访问 http://localhost:3000/demo.html
+
+### 测试反馈功能
+
+运行集成测试脚本：
+
+```bash
+python test_feedback.py
+```
 
 
 ---
