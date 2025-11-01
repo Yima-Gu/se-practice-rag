@@ -188,6 +188,84 @@ python -m attack_defense_bot.main
 > **提示**: 使用共享数据库 token (`token_common`) 时，只能对 `common_dataset` 做检索和查阅，无法上传或删除文件；如需完整权限，请改用个人 token 并创建自有数据库，并在 `.env` 中同时更新 `DART_API_TOKEN` 与 `DART_DB_TOKEN`。
 
 
+## 加载私有安全知识库
+
+在 `processed_corpus/` 目录下，我们已经整理了一份脱敏后的网络安全专业语料库，并给出了 `ready_for_embedding/corpus_chunks_filtered.jsonl` 形式的切片文本。要让 RAG 系统查询这套私有知识库，可按以下流程操作：
+
+1. **准备环境变量**：确保根目录 `.env` 中配置了具备写权限的个人 `TOKEN`/`DB_TOKEN`，并在运行脚本前激活虚拟环境（`pip install -r attack_defense_bot/requirements.txt` 已安装所需依赖）。
+2. **创建数据库并上传语料**：执行脚本
+  ```bash
+  python scripts/upload_processed_corpus.py --db-name security_expert_corpus
+  ```
+  * 脚本会在 DART 上检测是否已存在同名数据库，若没有则自动创建（默认使用 `cosine` 度量）。
+  * 随后批量读取 `processed_corpus/ready_for_embedding/corpus_chunks_filtered.jsonl`，将每个语料切片连同分类标签、IOC 等元数据上传至该数据库。
+  * 可通过 `--corpus-path` 指定自定义 JSONL 文件，或使用 `--batch-size` 调整单次上传的文档数量。
+3. **切换后端使用新库**：在 `.env` 或环境变量中设置 `DB_NAME="security_expert_corpus"`，并重启后端（`uvicorn server.main:app --reload`）。若仍希望同时查询课程提供的公共知识库，可额外配置 `FALLBACK_DB_NAME="common_dataset"` 与 `FALLBACK_DB_TOKEN="token_common"`，系统会优先返回私库结果，若不足再补充公共库的片段。
+4. **校验结果**：
+  * 使用 `python -m attack_defense_bot.main` 发起测试问题，确认检索片段来自新的分类目录（如 APT/MC 等）。
+  * 或运行 `python test_api.py` 中的检索逻辑，将 `db_name` 替换为新库，核对返回的文件片段和元数据是否符合预期。
+
+> 若需更新语料，可重复执行脚本；如需避免重复数据，先在 DART 控制台删除旧文件或创建新数据库名称。
+
+
+## 双库检索策略
+
+为兼顾课程公共知识库与自建私库，检索智能体会按照如下顺序工作：
+
+1. 使用 `DB_NAME`+`DB_TOKEN` 指定的数据库（推荐填入私有库 `security_expert_corpus`）查询 `top_k` 条上下文。
+2. 若结果不足 `top_k` 或需要补充背景信息，则继续使用 `FALLBACK_DB_NAME`+`FALLBACK_DB_TOKEN`（默认可填 `common_dataset` / `token_common`）检索并补充剩余的上下文。
+3. 输出的上下文前会附带 `[库名]` 标签，便于在前端区分来源；若不需要标签，可在 `.env` 中设置 `DB_LABEL` 或 `FALLBACK_DB_LABEL` 为空字符串覆盖默认值。
+
+通过上述机制，可以一边维护高质量的私有语料，一边保留公共语料作为兜底，既保证回答专业性，又不会丢失课程自带的基础知识。
+
+
+## 语料格式与扩充流程
+
+为了让后续同学能够持续补充专业语料，请遵循下述规范：
+
+### JSONL 切片格式
+
+上传脚本默认读取 `processed_corpus/ready_for_embedding/corpus_chunks_filtered.jsonl`，该文件每行均为合法 JSON 对象，至少包含以下字段：
+
+```json
+{
+  "id": "apt-001__Question__0",
+  "text": "逐条说明 SOC 指挥官需要采取的行动……",
+  "metadata": {
+    "source_file": "APT/apt-001-olympic-destroyer.yaml",
+    "doc_id": "apt-001",
+    "category": "高级持续性威胁",
+    "field_origin": "Question",
+    "chunk_index": 0,
+    "created_at": "2025-07-31",
+    "contributors": ["ZacharyRiser"],
+    "iocs": {
+      "email": ["security@nctc.go.kr"],
+      "sha256": ["a1b2c3…"],
+      "ipv4": [],
+      "url": ["www.pyeongchang-travel.co.kr"]
+    }
+  }
+}
+```
+
+- `text`：模型可直接检索的段落或问答片段（已完成切分与脱敏）。
+- `metadata`：附加标签，便于后续精细检索或调试；字段可按需扩展。
+- `chunk_index`、`field_origin` 用于记录每段文本在原始文档中的来源，可在前端展示或用于溯源。
+
+该结构完全符合 RAG 语料要求：上传时会以 `text` 字段作为向量化内容，`metadata` 会保留在 Milvus 中供过滤、展示使用。
+
+### 增量采集指引
+
+1. **撰写案例**：在 `processed_corpus/redacted_raw_corpus/` 下，以 YAML 编写新的红蓝对抗/安全事件案例，字段参考现有文件（`ID`、`Category`、`Question`、`Response`、`Log_Sample` 等）。
+2. **脱敏与分片**：整理完成后，将 YAML 转换/追加到 `ready_for_embedding/corpus_chunks_filtered.jsonl`。可参考现有转换脚本或在 Notebook 中手动处理，确保每个切片都生成独立的 JSON 行。
+3. **本地验收**：打开 JSONL，检查中文未乱码，缺失字段使用空数组/空字符串填充，必要时补充 `metadata` 信息。
+4. **上传数据库**：执行 `python -m scripts.upload_processed_corpus --db-name security_expert_corpus`，遇到断点可使用 `--skip`、`--batch-size` 等参数继续上传。
+5. **检索验证**：运行 CLI (`python -m attack_defense_bot.main`) 或前端输入与新案例相关的问题，确认返回上下文前缀含 `[security_expert_corpus]` 并出现新增内容。
+
+按照以上流程即可快速迭代语料库，模型会即时利用新增文本参与检索与回答。
+
+
 ## 部署建议
 
 * **后端封装**：推荐在现有 Python 模块外新增一个 FastAPI/Flask 服务，暴露 `/api/chat`、`/api/chats` 等 REST 接口，内部直接复用 `guard`, `data_processor`, `prompt_builder` 与 `api_client`，同时统一返回结构化 JSON（包含 messages、retrievals、guard 状态）。
