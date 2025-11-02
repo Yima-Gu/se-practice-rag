@@ -2,7 +2,7 @@
 
 from typing import Dict, List, Tuple
 
-from . import answer_agent, critique_agent, retrieval_agent, security_agent
+from . import answer_agent, critique_agent, retrieval_agent, security_agent, query_rewriter, config
 
 
 def _run_reasoning_with_critique(
@@ -82,8 +82,10 @@ def run_agent_workflow(
                 "guard": security_result,
                 "critique": None,
             }
+        # rewrite the sanitized input into a retrieval-friendly query
+        rewritten_query, rewrite_used = query_rewriter.rewrite_query(sanitized_input)
+        retrieved_contexts = retrieval_agent.run_retrieval(rewritten_query, top_k)
 
-        retrieved_contexts = retrieval_agent.run_retrieval(sanitized_input, top_k)
         thinking_result, critique_summary = _run_reasoning_with_critique(
             sanitized_input,
             retrieved_contexts,
@@ -92,14 +94,28 @@ def run_agent_workflow(
         )
 
         if thinking_result.get("status") == "success":
-            answer_text = (
-                "⚠️ 检测到可疑内容，以下回答仅针对安全部分：\n"
-                f"{thinking_result['answer']}"
-            )
+            base_answer = thinking_result['answer']
             final_status = "guard_warning"
+            answer_text = f"⚠️ 检测到可疑内容，以下回答仅针对安全部分：\n{base_answer}"
         else:
-            answer_text = thinking_result.get("answer", "")
+            base_answer = thinking_result.get("answer", "")
             final_status = thinking_result.get("status", "error")
+            answer_text = base_answer
+
+        # 如果启用了重写且检索结果与重写存在足够关联，则使用约定格式输出；
+        # 但如果模型的最终回答是类似“根据现有资料，我无法回答”的缺省回复，
+        # 则不要显示建议语段（避免把模型的猜测当作用户意图）。
+        if rewrite_used and retrieved_contexts:
+            # 如果模型明确表示无法回答，则跳过建议
+            cannot_answer_markers = ["根据现有资料，我无法回答", "根据现有资料，我无法回答这个问题", "我无法回答"]
+            if any(m in base_answer for m in cannot_answer_markers):
+                pass
+            else:
+                context_sim = query_rewriter.context_similarity(rewritten_query, retrieved_contexts)
+                min_thr = getattr(config, "QUERY_REWRITE_SUGGESTION_MIN_CONTEXT_SIMILARITY", 0.15)
+                if context_sim >= float(min_thr):
+                    wrapped = f'您是不是想问“{rewritten_query}”？{base_answer}'
+                    answer_text = wrapped
 
         return {
             "status": final_status,
@@ -109,7 +125,9 @@ def run_agent_workflow(
             "critique": critique_summary,
         }
 
-    retrieved_contexts = retrieval_agent.run_retrieval(sanitized_input, top_k)
+    # rewrite the sanitized input into a retrieval-friendly query
+    rewritten_query, rewrite_used = query_rewriter.rewrite_query(sanitized_input)
+    retrieved_contexts = retrieval_agent.run_retrieval(rewritten_query, top_k)
 
     thinking_result, critique_summary = _run_reasoning_with_critique(
         sanitized_input,
@@ -118,9 +136,21 @@ def run_agent_workflow(
         max_tokens,
     )
 
+    # 统一包装答案，若使用了重写则展示建议性问题
+    base_answer = thinking_result.get("answer", "")
+    final_status = thinking_result.get("status", "error")
+    answer_text = base_answer
+    if rewrite_used and retrieved_contexts:
+        cannot_answer_markers = ["根据现有资料，我无法回答", "根据现有资料，我无法回答这个问题", "我无法回答"]
+        if not any(m in base_answer for m in cannot_answer_markers):
+            context_sim = query_rewriter.context_similarity(rewritten_query, retrieved_contexts)
+            min_thr = getattr(config, "QUERY_REWRITE_SUGGESTION_MIN_CONTEXT_SIMILARITY", 0.15)
+            if context_sim >= float(min_thr):
+                answer_text = f'您是不是想问“{rewritten_query}”？{base_answer}'
+
     return {
-        "status": thinking_result.get("status", "error"),
-        "answer": thinking_result.get("answer", ""),
+        "status": final_status,
+        "answer": answer_text,
         "retrievals": retrieved_contexts,
         "guard": security_result,
         "critique": critique_summary,
