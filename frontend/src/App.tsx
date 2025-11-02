@@ -14,6 +14,9 @@ function App() {
     isLoadingSessions,
     isSending,
     error,
+  feedbackState,
+  feedbackPendingId,
+  feedbackNotice,
     selectSession,
     createNewSession,
     refreshSessions,
@@ -41,8 +44,15 @@ function App() {
         />
         <div className="chat-body">
           {error && <div className="alert">{error}</div>}
+          {feedbackNotice && <div className="notice">{feedbackNotice}</div>}
           {activeSessionId ? (
-            <MessageList messages={messages} isSending={isSending} onFeedback={sendFeedback} />
+            <MessageList
+              messages={messages}
+              isSending={isSending}
+              onFeedback={sendFeedback}
+              feedbackState={feedbackState}
+              feedbackPendingId={feedbackPendingId}
+            />
           ) : (
             <p className="muted">正在初始化新的对话...</p>
           )}

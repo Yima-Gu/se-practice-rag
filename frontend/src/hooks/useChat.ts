@@ -26,6 +26,9 @@ interface UseChatResult {
   isLoadingSessions: boolean;
   isSending: boolean;
   error: string | null;
+  feedbackState: Record<string, { rating: "up" | "down"; savedAt: string }>;
+  feedbackPendingId: string | null;
+  feedbackNotice: string | null;
   selectSession: (chatId: string) => Promise<void>;
   createNewSession: (title?: string) => Promise<void>;
   refreshSessions: () => Promise<void>;
@@ -43,6 +46,9 @@ export function useChat(): UseChatResult {
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [feedbackState, setFeedbackState] = useState<Record<string, { rating: "up" | "down"; savedAt: string }>>({});
+  const [feedbackPendingId, setFeedbackPendingId] = useState<string | null>(null);
+  const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
 
   const activeSession = useMemo(
     () => sessions.find((item: ChatSessionSummary) => item.id === activeSessionId) ?? null,
@@ -145,7 +151,7 @@ export function useChat(): UseChatResult {
       } catch (err) {
         const message = err instanceof Error ? err.message : "发送失败";
         setError(message);
-  setMessages((prev: ChatMessage[]) => prev.filter((item: ChatMessage) => !item.id.startsWith("tmp-")));
+        setMessages((prev: ChatMessage[]) => prev.filter((item: ChatMessage) => !item.id.startsWith("tmp-")));
       } finally {
         setIsSending(false);
       }
@@ -156,6 +162,7 @@ export function useChat(): UseChatResult {
   const sendFeedback = useCallback(async (messageId: string, rating: "up" | "down") => {
     if (!messageId) return;
     setError(null);
+    setFeedbackPendingId(messageId);
     try {
       const payload = {
         chatId: activeSessionId,
@@ -174,11 +181,29 @@ export function useChat(): UseChatResult {
           )
         );
       }
+      setFeedbackState((prev) => ({ ...prev, [messageId]: { rating, savedAt: new Date().toISOString() } }));
+      const messageText = rating === "up"
+        ? "感谢你的点赞反馈，我们会继续努力！"
+        : res?.followUp
+          ? "差评已记录，我们会继续跟进问题。"
+          : "差评已记录，感谢你的提醒。";
+      setFeedbackNotice(messageText);
     } catch (err) {
       const message = err instanceof Error ? err.message : "提交反馈失败";
       setError(message);
+      setFeedbackNotice(null);
+    } finally {
+      setFeedbackPendingId((current) => (current === messageId ? null : current));
     }
   }, [activeSessionId]);
+
+  useEffect(() => {
+    if (!feedbackNotice) return;
+    const timer = window.setTimeout(() => {
+      setFeedbackNotice(null);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [feedbackNotice]);
 
   useEffect(() => {
     void refreshSessions();
@@ -205,6 +230,9 @@ export function useChat(): UseChatResult {
     isLoadingSessions,
     isSending,
     error,
+    feedbackState,
+    feedbackPendingId,
+    feedbackNotice,
     selectSession,
     createNewSession,
     refreshSessions,

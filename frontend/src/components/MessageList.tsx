@@ -8,9 +8,11 @@ interface Props {
   messages: ChatMessage[];
   isSending: boolean;
   onFeedback?: (messageId: string, rating: "up" | "down") => Promise<void> | void;
+  feedbackState?: Record<string, { rating: "up" | "down"; savedAt: string }>;
+  feedbackPendingId?: string | null;
 }
 
-export function MessageList({ messages, isSending, onFeedback }: Props) {
+export function MessageList({ messages, isSending, onFeedback, feedbackState, feedbackPendingId }: Props) {
   const [clickedKeys, setClickedKeys] = useState<Record<string, boolean>>({});
 
   function animateClick(id: string, rating: "up" | "down") {
@@ -27,8 +29,13 @@ export function MessageList({ messages, isSending, onFeedback }: Props) {
   }
   return (
     <section className="message-list">
-      {messages.map((message) => (
-        <article key={message.id} className={`message ${message.role}`}>
+      {messages.map((message) => {
+        const acknowledgement = feedbackState?.[message.id];
+        const isPendingFeedback = feedbackPendingId === message.id;
+        const disableFeedback = isPendingFeedback || Boolean(acknowledgement);
+
+        return (
+          <article key={message.id} className={`message ${message.role}`}>
           <header className="message-head">
             <span className="message-role">{formatRole(message.role)}</span>
             <time className="message-time">{new Date(message.createdAt).toLocaleString()}</time>
@@ -64,7 +71,9 @@ export function MessageList({ messages, isSending, onFeedback }: Props) {
                 type="button"
                 aria-label="thumbs-up"
                 className={clickedKeys[`${message.id}-up`] ? "btn-clicked" : ""}
+                disabled={disableFeedback}
                 onClick={() => {
+                  if (disableFeedback) return;
                   animateClick(message.id, "up");
                   void onFeedback?.(message.id, "up");
                 }}
@@ -75,17 +84,31 @@ export function MessageList({ messages, isSending, onFeedback }: Props) {
                 type="button"
                 aria-label="thumbs-down"
                 className={clickedKeys[`${message.id}-down`] ? "btn-clicked" : ""}
+                disabled={disableFeedback}
                 onClick={() => {
+                  if (disableFeedback) return;
                   animateClick(message.id, "down");
                   void onFeedback?.(message.id, "down");
                 }}
               >
                 👎
               </button>
+              {acknowledgement && (
+                <span
+                  className={`message-feedback ${acknowledgement.rating}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {acknowledgement.rating === "up"
+                    ? "已收到你的点赞 🙌"
+                    : "已记录反馈，我们会继续改进。"}
+                </span>
+              )}
             </div>
           )}
-        </article>
-      ))}
+          </article>
+        );
+      })}
       {isSending && <p className="muted" role="status" aria-live="polite">AI 正在思考...</p>}
     </section>
   );
