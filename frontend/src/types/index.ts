@@ -50,3 +50,15 @@ export interface SendMessageResult {
   guard?: GuardFeedback;
   retrievals?: RetrievalContext[];
 }
+
+export interface FeedbackPayload {
+  chatId?: string | null;
+  messageId: string;
+  rating: "up" | "down";
+  comment?: string | null;
+}
+
+export interface FeedbackResponse {
+  success: boolean;
+  followUp?: ChatMessage | null;
+}

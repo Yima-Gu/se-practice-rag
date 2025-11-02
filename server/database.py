@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import sqlite3
 from typing import Iterator
+from contextlib import contextmanager
 
 DB_DIR = Path(__file__).resolve().parent / "data"
 DB_PATH = DB_DIR / "app.db"
@@ -29,6 +30,18 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 """
 
+FEEDBACK_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS feedback (
+    id TEXT PRIMARY KEY,
+    message_id TEXT NOT NULL,
+    chat_id TEXT,
+    rating TEXT NOT NULL,
+    comment TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (message_id) REFERENCES messages (id) ON DELETE CASCADE
+);
+"""
+
 
 def init_db() -> None:
     """Create the SQLite database and ensure core tables exist."""
@@ -38,13 +51,15 @@ def init_db() -> None:
         connection.execute("PRAGMA foreign_keys = ON;")
         connection.execute(SESSIONS_TABLE_SQL)
         connection.execute(MESSAGES_TABLE_SQL)
+        connection.execute(FEEDBACK_TABLE_SQL)
         connection.commit()
     finally:
         connection.close()
 
 
+@contextmanager
 def get_connection() -> Iterator[sqlite3.Connection]:
-    """Yield a SQLite connection with foreign keys enabled."""
+    """Context-manager that yields a SQLite connection with foreign keys enabled."""
     connection = sqlite3.connect(DB_PATH)
     connection.execute("PRAGMA foreign_keys = ON;")
     try:

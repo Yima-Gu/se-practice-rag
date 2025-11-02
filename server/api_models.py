@@ -60,3 +60,15 @@ class SendMessageResult(BaseModel):
     messages: List[ChatMessage]
     guard: GuardFeedback
     retrievals: List[RetrievalContext] = Field(default_factory=list)
+
+
+class FeedbackPayload(BaseModel):
+    chatId: Optional[str] = None
+    messageId: str
+    rating: Literal["up", "down"]
+    comment: Optional[str] = None
+
+
+class FeedbackResponse(BaseModel):
+    success: bool = True
+    followUp: Optional[ChatMessage] = None

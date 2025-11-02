@@ -221,6 +221,13 @@ body {
   font-size: 0.9rem;
 }
 
+.message-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .message-input {
   display: flex;
   flex-direction: column;
@@ -291,6 +298,37 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* feedback button click animation */
+.message-actions button {
+  width: 44px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  margin-right: 8px;
+}
+
+.message-feedback {
+  font-size: 0.86rem;
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.14);
+  border-radius: 999px;
+  padding: 6px 12px;
+  line-height: 1;
+}
+
+.message-feedback.down {
+  color: #92400e;
+  background: rgba(251, 191, 36, 0.18);
+}
+
+.btn-clicked {
+  transform: scale(0.92);
+  box-shadow: 0 6px 12px rgba(2,6,23,0.12) inset;
+  transition: transform 0.12s ease;
+}
+
 .advanced-panel {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -298,6 +336,16 @@ button:focus-visible {
   padding: 12px;
   border-radius: 12px;
   background: rgba(191, 219, 254, 0.25);
+}
+
+.notice {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.2);
+  color: #166534;
+  font-size: 0.95rem;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(22, 101, 52, 0.12);
 }
 
 .advanced-panel label {
