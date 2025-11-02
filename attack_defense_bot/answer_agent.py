@@ -63,6 +63,6 @@ def run_followup(
     )
 
     if response and response.get("status") == "success":
-        return {"status": "success", "answer": response.get("response", "")} 
+        return {"status": "success", "answer": response.get("response", "")}
 
     return {"status": "error", "answer": ""}

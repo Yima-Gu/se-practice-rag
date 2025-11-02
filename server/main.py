@@ -8,6 +8,7 @@ from threading import RLock
 from typing import Dict, List
 from uuid import uuid4
 import random
+import logging
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,11 +17,14 @@ from . import api_models as models
 from .database import init_db
 from attack_defense_bot.orchestrator import run_agent_workflow
 import sqlite3
-from .database import DB_PATH
-from attack_defense_bot.answer_agent import run_thinking, run_followup
+from .database import DB_PATH, get_connection
 
 APP_TITLE = "Attack Defense Bot Backend"
 APP_DESCRIPTION = "Early scaffold that exposes placeholder APIs for the front-end."
+
+# configure simple logging for the server module
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 _default_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
 _raw_origins = os.getenv("CORS_ALLOW_ORIGINS")
@@ -219,13 +223,11 @@ def post_feedback(payload: models.FeedbackPayload) -> models.FeedbackResponse:
     """Accept user feedback for a single message. If rating is 'down', proactively generate a short follow-up question and store it as an assistant message."""
     # locate the session and message in memory
     chat_id: str | None = None
-    target_message: models.ChatMessage | None = None
     with _lock:
         for sid, session in _sessions.items():
             for msg in session.messages:
                 if msg.id == payload.messageId:
                     chat_id = sid
-                    target_message = msg
                     break
             if chat_id:
                 break
@@ -239,9 +241,8 @@ def post_feedback(payload: models.FeedbackPayload) -> models.FeedbackResponse:
     now = _now_iso()
 
     # persist feedback
-    conn = sqlite3.connect(DB_PATH)
-    try:
-        conn.execute("PRAGMA foreign_keys = ON;")
+    follow_up_message = None
+    with get_connection() as conn:
         conn.execute(
             "INSERT INTO feedback (id, message_id, chat_id, rating, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             (str(uuid4()), payload.messageId, chat_id, payload.rating, payload.comment, now),
@@ -258,8 +259,6 @@ def post_feedback(payload: models.FeedbackPayload) -> models.FeedbackResponse:
             count_down = cur_count[0] if cur_count else 0
             is_first_down = count_down == 1
 
-        follow_up_message = None
-
         if payload.rating == "down" and is_first_down:
             # On the first down-rating for this message, pick one clarifying follow-up at random
             choices = [
@@ -269,46 +268,41 @@ def post_feedback(payload: models.FeedbackPayload) -> models.FeedbackResponse:
             ]
             follow_up_content = random.choice(choices)
             # log which follow-up was selected for debugging/analysis
-            print(f"反馈追问已选择: '{follow_up_content}' (message_id={payload.messageId}, chat_id={chat_id})")
-            if follow_up_content:
-                follow_up_message = models.ChatMessage(
-                    id=str(uuid4()),
-                    role="assistant",
-                    content=follow_up_content,
-                    createdAt=_now_iso(),
-                )
-
-                # ensure session exists in sessions table before inserting message (to satisfy FK)
-                cur = conn.execute("SELECT id FROM sessions WHERE id = ?", (chat_id,))
-                if cur.fetchone() is None:
-                    # ensure there's a sessions row for the FK; prefer in-memory session data if present
-                    session = None
-                    with _lock:
-                        session = _sessions.get(chat_id)
-                    conn.execute(
-                        "INSERT OR IGNORE INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
-                        (
-                            chat_id,
-                            session.title if session else "对话",
-                            session.createdAt if session else now,
-                            session.updatedAt if session else now,
-                        ),
-                    )
-                # insert assistant message into messages table
-                conn.execute(
-                    "INSERT INTO messages (id, session_id, role, content, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (follow_up_message.id, chat_id, follow_up_message.role, follow_up_message.content, follow_up_message.createdAt),
-                )
-                conn.commit()
-
-                # append to in-memory session
+            logger.info("反馈追问已选择: '%s' (message_id=%s, chat_id=%s)", follow_up_content, payload.messageId, chat_id)
+            follow_up_message = models.ChatMessage(
+                id=str(uuid4()),
+                role="assistant",
+                content=follow_up_content,
+                createdAt=_now_iso(),
+            )
+            # ensure session exists in sessions table before inserting message (to satisfy FK)
+            cur = conn.execute("SELECT id FROM sessions WHERE id = ?", (chat_id,))
+            if cur.fetchone() is None:
+                # ensure there's a sessions row for the FK; prefer in-memory session data if present
+                session = None
                 with _lock:
                     session = _sessions.get(chat_id)
-                    if session:
-                        session.messages.append(follow_up_message)
-                        session.updatedAt = follow_up_message.createdAt
-                        session.lastMessagePreview = follow_up_message.content[:60]
+                conn.execute(
+                    "INSERT OR IGNORE INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
+                    (
+                        chat_id,
+                        session.title if session else "对话",
+                        session.createdAt if session else now,
+                        session.updatedAt if session else now,
+                    ),
+                )
+            # insert assistant message into messages table
+            conn.execute(
+                "INSERT INTO messages (id, session_id, role, content, created_at) VALUES (?, ?, ?, ?, ?)",
+                (follow_up_message.id, chat_id, follow_up_message.role, follow_up_message.content, follow_up_message.createdAt),
+            )
+            conn.commit()
+            # append to in-memory session
+            with _lock:
+                session = _sessions.get(chat_id)
+                if session:
+                    session.messages.append(follow_up_message)
+                    session.updatedAt = follow_up_message.createdAt
+                    session.lastMessagePreview = follow_up_message.content[:60]
 
-        return models.FeedbackResponse(success=True, followUp=follow_up_message)
-    finally:
-        conn.close()
+    return models.FeedbackResponse(success=True, followUp=follow_up_message)

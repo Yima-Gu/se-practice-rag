@@ -17,8 +17,8 @@ function App() {
     selectSession,
     createNewSession,
     refreshSessions,
-    sendUserMessage
-    , sendFeedback
+    sendUserMessage,
+    sendFeedback
   } = useChat();
 
   const lastUpdated = messages.at(-1)?.createdAt ?? activeSession?.updatedAt;
