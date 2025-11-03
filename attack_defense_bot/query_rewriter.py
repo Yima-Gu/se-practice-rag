@@ -1,0 +1,112 @@
+"""Query rewriting utility: rewrite user queries into retrieval-friendly queries using the LLM.
+
+This module exposes a single function `rewrite_query(user_input)` which calls
+`api_client.get_dialogue` with a focused rewrite prompt and returns a short,
+keyword-rich query suitable for vector search. On any failure it returns the
+original input as a safe fallback.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Iterable
+import difflib
+import re
+
+from . import api_client, config
+
+
+_REWRITE_PROMPT = (
+    "请将以下问题改写为适合数据库检索的关键词丰富且简洁的查询语句。"
+    "仅输出改写后的查询，不要给出解释或额外内容。"
+)
+
+
+def _clean_response(resp: Any) -> str:
+    if resp is None:
+        return ""
+    out = str(resp).strip()
+    # Remove surrounding quotes or extra newlines
+    out = out.strip(' "\'\n')
+    # Prefer first line if multi-line (keep it concise)
+    if "\n" in out:
+        out = out.splitlines()[0].strip()
+    return out
+
+
+def _normalize_text(s: str) -> str:
+    """Normalize text for similarity comparison: lowercase and remove punctuation
+    (keep CJK and word characters), collapse whitespace."""
+    if not s:
+        return ""
+    s = s.lower().strip()
+    # keep word characters and CJK chars, replace others with space
+    s = re.sub(r"[^\w\u4e00-\u9fff]+", " ", s)
+    s = re.sub(r"\s+", " ", s)
+    return s
+
+
+def _similarity(a: str, b: str) -> float:
+    a_n = _normalize_text(a)
+    b_n = _normalize_text(b)
+    if not a_n or not b_n:
+        return 0.0
+    return difflib.SequenceMatcher(None, a_n, b_n).ratio()
+
+
+def context_similarity(rewritten: str, contexts: Iterable[str]) -> float:
+    """Compute the maximum similarity between the rewritten query and any
+    retrieved context. Returns a float in [0.0, 1.0]. If no contexts provided,
+    returns 0.0.
+    """
+    if not rewritten:
+        return 0.0
+    max_sim = 0.0
+    for ctx in contexts or []:
+        if not ctx:
+            continue
+        sim = _similarity(rewritten, ctx)
+        if sim > max_sim:
+            max_sim = sim
+            # short-circuit if perfect match
+            if max_sim >= 1.0:
+                break
+    return max_sim
+
+
+def rewrite_query(user_input: str) -> tuple[str, bool]:
+    """Rewrite `user_input` into a retrieval-friendly query.
+
+    Returns a tuple (rewritten_query, used_rewrite_flag).
+    - `rewritten_query` is the cleaned rewrite on success, or the original
+      `user_input` on failure.
+    - `used_rewrite_flag` is True when the LLM produced a different, non-empty
+      rewrite; False when fall back to original input.
+    """
+    if not user_input:
+        return user_input, False
+
+    try:
+        response = api_client.get_dialogue(
+            user_input=user_input,
+            custom_prompt=_REWRITE_PROMPT,
+            temperature=0.0,
+            max_tokens=80,
+            token=config.TOKEN,
+        )
+
+        if response and response.get("status") == "success":
+            rewritten = _clean_response(response.get("response", ""))
+            if rewritten:
+                # decide whether the rewrite is meaningfully different using similarity
+                sim = _similarity(user_input, rewritten)
+                threshold = getattr(config, "QUERY_REWRITE_SIMILARITY_THRESHOLD", 0.8)
+                used = sim < float(threshold)
+                print(f"查询重写：原始='{user_input}' -> 重写='{rewritten}' (sim={sim:.3f}, threshold={threshold}, used={used})")
+                return (rewritten if used else user_input), used
+
+        print("查询重写：LLM 未返回有效结果，使用原始查询。")
+        return user_input, False
+
+    except Exception as exc:  # pragma: no cover - defensive guard
+        print(f"查询重写：发生异常，使用原始查询。错误: {exc}")
+        return user_input, False
