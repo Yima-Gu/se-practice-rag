@@ -102,7 +102,7 @@ def rewrite_query(user_input: str) -> tuple[str, bool]:
                 threshold = getattr(config, "QUERY_REWRITE_SIMILARITY_THRESHOLD", 0.8)
                 used = sim < float(threshold)
                 print(f"查询重写：原始='{user_input}' -> 重写='{rewritten}' (sim={sim:.3f}, threshold={threshold}, used={used})")
-                return rewritten if rewritten else user_input, bool(used)
+                return (rewritten if used else user_input), used
 
         print("查询重写：LLM 未返回有效结果，使用原始查询。")
         return user_input, False
