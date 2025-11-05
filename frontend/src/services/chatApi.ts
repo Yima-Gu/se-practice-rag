@@ -6,7 +6,9 @@ import type {
 } from "../types";
 import type { FeedbackPayload, FeedbackResponse } from "../types";
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const RAW_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const NORMALIZED_BASE = RAW_BASE_URL.replace(/\/$/, "");
+const API_BASE_URL = NORMALIZED_BASE.endsWith("/api") ? NORMALIZED_BASE : `${NORMALIZED_BASE}/api`;
 
 async function request<T>(
   input: string,
@@ -47,15 +49,15 @@ async function request<T>(
 }
 
 export async function fetchSessions(): Promise<ChatSessionSummary[]> {
-  return request<ChatSessionSummary[]>(`${BASE_URL}/api/chats`);
+  return request<ChatSessionSummary[]>(`${API_BASE_URL}/chats`);
 }
 
 export async function fetchSession(chatId: string): Promise<ChatSession> {
-  return request<ChatSession>(`${BASE_URL}/api/chats/${chatId}`);
+  return request<ChatSession>(`${API_BASE_URL}/chats/${chatId}`);
 }
 
 export async function createSession(title?: string): Promise<ChatSessionSummary> {
-  return request<ChatSessionSummary>(`${BASE_URL}/api/chats`, {
+  return request<ChatSessionSummary>(`${API_BASE_URL}/chats`, {
     method: "POST",
     body: JSON.stringify({ title })
   });
@@ -64,14 +66,14 @@ export async function createSession(title?: string): Promise<ChatSessionSummary>
 export async function sendMessage(
   payload: SendMessagePayload
 ): Promise<SendMessageResult> {
-  return request<SendMessageResult>(`${BASE_URL}/api/chat`, {
+  return request<SendMessageResult>(`${API_BASE_URL}/chat`, {
     method: "POST",
     body: JSON.stringify(payload)
   });
 }
 
 export async function postFeedback(payload: FeedbackPayload): Promise<FeedbackResponse> {
-  return request<FeedbackResponse>(`${BASE_URL}/api/feedback`, {
+  return request<FeedbackResponse>(`${API_BASE_URL}/feedback`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
