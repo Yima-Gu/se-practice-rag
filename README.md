@@ -140,6 +140,58 @@ npm run dev
 
 您现在应该能看到前端界面，并且可以与后端服务（目前返回假数据）进行交互了。
 
+## Docker 一键部署
+
+如果希望在同一台服务器上快速启动前后端服务，可直接使用仓库根目录提供的 `docker-compose.yml`。
+
+### 1. 准备环境变量
+
+与本地开发一致，确保在仓库根目录放置 `.env` 文件，用于后端访问 DART 平台与配置 CORS：
+
+```ini
+# .env
+BASE_URL="http://10.1.0.220:9002/api"
+DART_API_TOKEN="<你的Token>"
+DART_DB_TOKEN="token_common"
+DART_DB_NAME="common_dataset"
+
+# 允许来自前端容器 (http://localhost:8080) 的跨域请求
+CORS_ALLOW_ORIGINS="http://localhost:8080"
+```
+
+前端容器会将所有 `/api/*` 请求转发到后端，因此无需单独为前端准备 `.env`。
+
+### 2. 构建并启动容器
+
+在项目根目录执行：
+
+```bash
+docker compose up --build -d
+```
+
+该命令会：
+
+- 构建 FastAPI 后端镜像，并在容器内运行 `uvicorn`（端口映射 `8000:8000`）。
+- 构建前端静态资源，并由 Nginx 提供服务，同时将 `/api` 反向代理到后端（端口映射 `8080:80`）。
+
+首次运行会在宿主机的 `server/data/` 下生成 `app.db`，借助 Compose 的卷挂载可持久化聊天与反馈记录。
+
+### 3. 访问与管理
+
+- 前端地址：http://localhost:8080
+- 后端健康检查：http://localhost:8000/docs 或 http://localhost:8000/api/chats
+
+查看运行状态或停止服务：
+
+```bash
+docker compose ps
+docker compose logs -f backend
+docker compose logs -f frontend
+docker compose down
+```
+
+如需自定义前端访问域名或端口，可修改 `docker-compose.yml` 中的端口映射；若后端部署在内网而前端需要外部访问，请在 `docker/frontend/nginx.conf` 中调整反向代理目标地址。
+
 ## (可选) 运行命令行演示工具
 
 如果您想不启动Web服务，单独测试核心的 `attack_defense_bot` 包，可以运行命令行入口。该入口已经升级为调用多智能体工作流：
