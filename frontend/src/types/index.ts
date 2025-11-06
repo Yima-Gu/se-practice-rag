@@ -21,6 +21,7 @@ export interface ChatMessage {
   createdAt: string;
   contexts?: RetrievalContext[];
   guard?: GuardFeedback;
+  thinking?: string[];
 }
 
 export interface ChatSessionSummary {

@@ -159,11 +159,18 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
         createdAt=_now_iso(),
     )
 
+    conversation_history = [
+        {"role": msg.role, "content": msg.content}
+        for msg in session.messages
+    ]
+    conversation_history.append({"role": "user", "content": user_input})
+
     workflow_result = run_agent_workflow(
         user_input=user_input,
         top_k=payload.topK or 3,
         temperature=payload.temperature or 0.7,
         max_tokens=payload.maxTokens or 1000,
+        conversation_history=conversation_history,
     )
 
     guard_state = workflow_result.get("guard", {})
@@ -196,6 +203,8 @@ def send_message(payload: models.SendMessagePayload) -> models.SendMessageResult
         role="assistant",
         content=assistant_content,
         createdAt=_now_iso(),
+        contexts=retrievals,
+        thinking=workflow_result.get("thoughts") or None,
     )
     if guard_level > 0:
         assistant_message.guard = guard_feedback

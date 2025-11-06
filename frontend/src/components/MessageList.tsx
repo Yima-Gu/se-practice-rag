@@ -40,33 +40,46 @@ export function MessageList({ messages, isSending, onFeedback, feedbackState, fe
             <span className="message-role">{formatRole(message.role)}</span>
             <time className="message-time">{new Date(message.createdAt).toLocaleString()}</time>
           </header>
+          {message.role === "assistant" && message.thinking && message.thinking.length > 0 && (
+            <details className="message-thinking" open>
+              <summary>深度思考</summary>
+              <ol>
+                {message.thinking.map((step, idx) => (
+                  <li key={idx}>{step}</li>
+                ))}
+              </ol>
+            </details>
+          )}
           <ReactMarkdown className="message-body" remarkPlugins={[remarkGfm]}>
             {message.content}
           </ReactMarkdown>
-          {message.contexts && message.contexts.length > 0 && (
-            <details className="message-contexts">
-              <summary>检索到的上下文</summary>
-              <ul>
-                {message.contexts.map((ctx) => (
-                  <li key={ctx.id}>
-                    <p>{ctx.snippet}</p>
-                    <footer>
-                      {ctx.source && <span className="muted">来源：{ctx.source}</span>}
-                      {typeof ctx.score === "number" && <span className="muted">相关性：{ctx.score.toFixed(2)}</span>}
-                    </footer>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {message.guard && !message.guard.safe && (
-            <div className="message-guard alert">
-              {message.guard.level > 0 ? `风险等级 ${message.guard.level}：` : null}
-              {message.guard.message ?? message.guard.reason ?? "命中安全策略"}
-            </div>
-          )}
+          <div className="message-meta">
+            {message.contexts && message.contexts.length > 0 && (
+              <details className="message-contexts">
+                <summary>检索到的上下文</summary>
+                <ul>
+                  {message.contexts.map((ctx) => (
+                    <li key={ctx.id}>
+                      <p>{ctx.snippet}</p>
+                      <footer>
+                        {ctx.source && <span className="muted">来源：{ctx.source}</span>}
+                        {typeof ctx.score === "number" && <span className="muted">相关性：{ctx.score.toFixed(2)}</span>}
+                      </footer>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {message.guard && !message.guard.safe && (
+              <div className="message-guard alert">
+                {message.guard.level > 0 ? `风险等级 ${message.guard.level}：` : null}
+                {message.guard.message ?? message.guard.reason ?? "命中安全策略"}
+              </div>
+            )}
+          </div>
           {message.role === "assistant" && (
-            <div className="message-actions">
+            <footer className="message-footer">
+              <div className="message-actions">
               <button
                 type="button"
                 aria-label="thumbs-up"
@@ -104,7 +117,8 @@ export function MessageList({ messages, isSending, onFeedback, feedbackState, fe
                     : "已记录反馈，我们会继续改进。"}
                 </span>
               )}
-            </div>
+              </div>
+            </footer>
           )}
           </article>
         );

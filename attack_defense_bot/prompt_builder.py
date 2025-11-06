@@ -1,35 +1,67 @@
 """Prompt templates for orchestrated agents."""
 
+from __future__ import annotations
 
-def build_cot_prompt(user_input: str, contexts: list[str], critique_feedback: str | None = None) -> str:
+from typing import Iterable, Mapping
+
+
+def _format_history(history: Iterable[Mapping[str, str]] | None, max_turns: int = 6) -> str:
+    if not history:
+        return ""
+
+    tail = list(history)[-max_turns:]
+    formatted_lines: list[str] = []
+    for item in tail:
+        role = item.get("role", "user").strip()
+        content = item.get("content", "").strip()
+        if not content:
+            continue
+        label = "用户" if role == "user" else ("AI" if role == "assistant" else "系统")
+        formatted_lines.append(f"- {label}: {content}")
+    if not formatted_lines:
+        return ""
+    return "\n".join(formatted_lines)
+
+
+def build_cot_prompt(
+    user_input: str,
+    contexts: list[str],
+    conversation_history: Iterable[Mapping[str, str]] | None = None,
+    critique_feedback: str | None = None,
+) -> str:
     """Construct a chain-of-thought style prompt for the answer agent."""
-    if contexts:
-        context_str = "\n---\n".join(contexts)
-        prompt = f"""
-你是一名专业的网络安全助教。请严格遵循以下步骤来回答用户的问题：
 
-1. **分析问题**: 仔细阅读用户的问题：“{user_input}”。
-2. **关联资料**: 详细分析下面提供的“参考资料”，找出与问题直接相关的关键信息。
-3. **构建逻辑**: 基于这些关键信息，构建一个清晰、分步骤的回答逻辑。
-4. **生成答案**: 最后，根据你的逻辑和参考资料，生成一个准确、完整的答案。如果参考资料无法回答问题，请明确指出“根据现有资料，我无法回答这个问题”。
+    history_block = _format_history(conversation_history)
+    context_block = "\n---\n".join(contexts) if contexts else "(当前没有检索到参考资料，可结合既有知识回答)"
 
----
-**参考资料:**
-{context_str}
----
+    prompt = f"""
+你是一名专业的网络安全助教，请综合对话上下文和检索资料回答用户的新问题。
 
-**用户问题:**
+=== 对话历史 (供参考) ===
+{history_block or "(无历史对话)"}
+
+=== 用户最新问题 ===
 {user_input}
 
-请开始你的回答：
+=== 检索参考资料 ===
+{context_block}
+
+请先进行逐步思考，再给出最终答案，并严格输出以下 JSON 结构：
+{{
+  "thinking": ["步骤1", "步骤2", ...],
+  "final_answer": "请用简洁中文描述最终结论"
+}}
+
+要求：
+1. "thinking" 数组中每个元素只描述一个清晰思考步骤。
+2. "final_answer" 需要结合本次对话语境与参考资料，避免重复历史回答，并明确引用到的关键信息。
+3. 若资料不足，请在 "final_answer" 中说明原因。
 """.strip()
-    else:
-        prompt = user_input.strip()
 
     if critique_feedback:
         prompt = (
             f"{prompt}\n\n---\n质检反馈：{critique_feedback}\n"
-            "请结合上述反馈修订你的最终回答，直接输出修订后的答案。"
+            "请综合反馈重新输出符合上述 JSON 结构的结果。"
         )
 
     return prompt

@@ -28,6 +28,7 @@ class ChatMessage(BaseModel):
     createdAt: str = Field(..., description="ISO formatted timestamp")
     contexts: Optional[List[RetrievalContext]] = None
     guard: Optional[GuardFeedback] = None
+    thinking: Optional[List[str]] = None
 
 
 class ChatSessionSummary(BaseModel):

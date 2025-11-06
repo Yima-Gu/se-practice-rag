@@ -32,6 +32,13 @@ def run_bot(user_input: str) -> None:
         print("暂无可用上下文。")
     print("------------------------------------------------")
 
+    thoughts = workflow_result.get("thoughts") or []
+    if thoughts:
+        print("思考步骤:")
+        for idx, step in enumerate(thoughts, start=1):
+            print(f"  {idx}. {step}")
+        print("------------------------------------------------")
+
     print("AI助手回答:")
     print(workflow_result.get("answer", ""))
 
