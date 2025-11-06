@@ -1,7 +1,11 @@
-import requests
-import json
 import time
+
+import pytest
+import requests
+
 from attack_defense_bot import config
+
+pytestmark = pytest.mark.skip(reason="手工集成测试：需要可访问的 DART 平台环境")
 
 
 # 1. 创建数据库

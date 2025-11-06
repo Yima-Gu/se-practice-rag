@@ -140,6 +140,49 @@ npm run dev
 
 您现在应该能看到前端界面，并且可以与后端服务（目前返回假数据）进行交互了。
 
+## 自动化测试与 CI 工作流
+
+为了保证代码质量与可维护性，仓库已经配置了本地测试工具与 GitHub Actions 持续集成流水线。
+
+### 本地运行代码风格检查与单元测试
+
+1. 安装依赖：
+
+  ```bash
+  pip install -r attack_defense_bot/requirements.txt -r server/requirements.txt pytest ruff
+  ```
+
+2. 执行 Python 端静态检查与单元测试：
+
+  ```bash
+  ruff check attack_defense_bot server tests
+  pytest
+  ```
+
+  其中 `tests/` 目录包含了针对 FastAPI 接口的基础单元测试，内部通过 stub 的方式隔离对真实 RAG 流程的调用。根目录的 `test_api.py` 保留为可选的人工集成脚本，会在 Pytest 中自动跳过。
+
+3. 前端构建验证：
+
+  ```bash
+  cd frontend
+  npm ci
+  npm run build
+  ```
+
+### GitHub Actions 自动化流程
+
+仓库下的 `.github/workflows/ci.yml` 定义了默认 CI 工作流，触发条件如下：
+
+- 向 `main`、`develop`、`feat/*`、`fix/*` 等分支 push 代码。
+- 针对 `main` 或 `develop` 发起 Pull Request。
+
+流水线包含两个作业：
+
+1. **python-tests**：在 Ubuntu 环境安装依赖，运行 `ruff check` 和 `pytest`。所有 Python 检查通过后才会继续执行前端构建。
+2. **frontend-build**：安装 Node.js 依赖并执行 `npm run build`，验证前端在默认配置下能够正常产出静态资源。
+
+若需要在企业/学校自建的 GitLab 或其他平台复用该流程，可直接迁移脚本并根据平台语法调整触发条件与缓存配置。
+
 ## Docker 一键部署
 
 如果希望在同一台服务器上快速启动前后端服务，可直接使用仓库根目录提供的 `docker-compose.yml`。

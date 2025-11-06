@@ -15,7 +15,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from attack_defense_bot import api_client
+from attack_defense_bot import api_client # noqa: E402
 
 DEFAULT_CORPUS_PATH = (
     Path(__file__).resolve().parent.parent
