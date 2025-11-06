@@ -16,8 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import api_models as models
 from .database import init_db
 from attack_defense_bot.orchestrator import run_agent_workflow
-import sqlite3
-from .database import DB_PATH, get_connection
+from .database import get_connection
 
 APP_TITLE = "Attack Defense Bot Backend"
 APP_DESCRIPTION = "Early scaffold that exposes placeholder APIs for the front-end."
