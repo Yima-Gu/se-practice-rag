@@ -13,12 +13,7 @@ import difflib
 import re
 
 from . import api_client, config
-
-
-_REWRITE_PROMPT = (
-    "请将以下问题改写为适合数据库检索的关键词丰富且简洁的查询语句。"
-    "仅输出改写后的查询，不要给出解释或额外内容。"
-)
+from .prompts import QUERY_REWRITE_PROMPT
 
 
 def _clean_response(resp: Any) -> str:
@@ -88,7 +83,7 @@ def rewrite_query(user_input: str) -> tuple[str, bool]:
     try:
         response = api_client.get_dialogue(
             user_input=user_input,
-            custom_prompt=_REWRITE_PROMPT,
+            custom_prompt=QUERY_REWRITE_PROMPT,
             temperature=0.0,
             max_tokens=80,
             token=config.TOKEN,

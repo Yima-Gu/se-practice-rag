@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from typing import Iterable, Mapping
 
-from . import api_client, config, prompt_builder
+from . import api_client, config
+from .prompts import FOLLOWUP_SYSTEM_PROMPT, build_cot_prompt
 
 
 def run_thinking(
@@ -18,7 +19,7 @@ def run_thinking(
 ) -> dict:
     """Call the dialogue API with a chain-of-thought prompt and return the answer."""
     print("思考智能体：正在构建CoT prompt...")
-    final_prompt = prompt_builder.build_cot_prompt(
+    final_prompt = build_cot_prompt(
         user_input,
         contexts,
         conversation_history=conversation_history,
@@ -79,13 +80,9 @@ def run_followup(
     instruction as `custom_prompt` to encourage a concise follow-up question.
     """
     print("追问智能体：生成追问 prompt...")
-    system_instruction = (
-        "你是一名礼貌且简洁的助理。当被要求对先前回答进行追问时，" \
-        "只输出一条简短、礼貌的追问（例如：'抱歉，我的回答哪里不清楚？'）。不要给出额外解释或重复之前的回答。"
-    )
     response = api_client.get_dialogue(
         user_input=followup_prompt,
-        custom_prompt=system_instruction,
+        custom_prompt=FOLLOWUP_SYSTEM_PROMPT,
         temperature=temperature,
         max_tokens=max_tokens,
         token=config.TOKEN,
