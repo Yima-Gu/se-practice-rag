@@ -31,7 +31,7 @@ def _llm_moderation(user_input: str) -> Tuple[int, str, bool]:
     """Ask the LLM to classify prompt safety. Returns (risk_level, reason, llm_used)."""
     response = api_client.get_dialogue(
         user_input=user_input,
-    custom_prompt=LLM_SAFETY_PROMPT,
+        custom_prompt=LLM_SAFETY_PROMPT,
         temperature=0.0,
         max_tokens=200,
         token=config.TOKEN,

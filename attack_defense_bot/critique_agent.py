@@ -20,7 +20,7 @@ def run_critique(
     """Ask the LLM to critique the preliminary answer and return structured feedback."""
     context_block = "\n---\n".join(contexts) if contexts else "暂无可用参考资料"
     prompt = (
-    f"{CRITIQUE_PROMPT}\n\n"
+        f"{CRITIQUE_PROMPT}\n\n"
         f"【问题】\n{question}\n\n"
         f"【参考资料】\n{context_block}\n\n"
         f"【候选答案】\n{answer}\n"
