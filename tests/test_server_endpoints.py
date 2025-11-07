@@ -25,6 +25,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]
             "status": "success",
             "answer": "这是一个测试回答",
             "retrievals": ["测试上下文 1"],
+            "thoughts": ["首先分析测试需求", "然后给出答案"],
             "guard": {
                 "is_safe": True,
                 "risk_level": 0,
@@ -65,6 +66,8 @@ def test_send_message_flow(client: TestClient) -> None:
     assert len(data["messages"]) >= 2  # 用户消息 + 助手消息
     assistant_messages = [msg for msg in data["messages"] if msg["role"] == "assistant"]
     assert assistant_messages, "应该包含助手回复"
+    assert assistant_messages[0]["thinking"] == ["首先分析测试需求", "然后给出答案"]
+    assert assistant_messages[0]["contexts"], "助手消息应包含检索上下文"
 
     summary_list = client.get("/api/chats").json()
     assert any(item["id"] == chat_id for item in summary_list)

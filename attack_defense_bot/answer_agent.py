@@ -1,5 +1,10 @@
 """Answer agent responsible for model reasoning with CoT prompts."""
 
+from __future__ import annotations
+
+import json
+from typing import Iterable, Mapping
+
 from . import api_client, config
 from .prompts import FOLLOWUP_SYSTEM_PROMPT, build_cot_prompt
 
@@ -7,13 +12,19 @@ from .prompts import FOLLOWUP_SYSTEM_PROMPT, build_cot_prompt
 def run_thinking(
     user_input: str,
     contexts: list[str],
+    conversation_history: Iterable[Mapping[str, str]] | None = None,
     temperature: float = 0.7,
     max_tokens: int = 1000,
     critique_feedback: str | None = None,
 ) -> dict:
     """Call the dialogue API with a chain-of-thought prompt and return the answer."""
     print("思考智能体：正在构建CoT prompt...")
-    final_prompt = build_cot_prompt(user_input, contexts, critique_feedback=critique_feedback)
+    final_prompt = build_cot_prompt(
+        user_input,
+        contexts,
+        conversation_history=conversation_history,
+        critique_feedback=critique_feedback,
+    )
 
     if critique_feedback:
         print("思考智能体：根据质检反馈重新生成答案...")
@@ -27,16 +38,34 @@ def run_thinking(
     )
 
     if response and response.get("status") == "success":
+        raw_text = response.get("response", "模型没有返回回答内容。")
+        thoughts: list[str] = []
+        answer_text = raw_text
+        try:
+            parsed = json.loads(raw_text)
+            if isinstance(parsed, dict):
+                thinking = parsed.get("thinking")
+                if isinstance(thinking, list):
+                    thoughts = [str(item).strip() for item in thinking if str(item).strip()]
+                final_answer = parsed.get("final_answer")
+                if isinstance(final_answer, str) and final_answer.strip():
+                    answer_text = final_answer.strip()
+        except (TypeError, json.JSONDecodeError):
+            pass
+
         print("思考智能体：成功获取答案。")
         return {
             "status": "success",
-            "answer": response.get("response", "模型没有返回回答内容。"),
+            "answer": answer_text,
+            "thoughts": thoughts,
+            "raw": raw_text,
         }
 
     print("思考智能体：获取答案失败。")
     return {
         "status": "error",
         "answer": "抱歉，调用模型时出错。",
+        "thoughts": [],
     }
 
 

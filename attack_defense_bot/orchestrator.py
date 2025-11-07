@@ -1,6 +1,6 @@
 """Coordinator orchestrating security, retrieval, and reasoning agents."""
 
-from typing import Dict, List, Tuple
+from typing import Dict, Iterable, List, Mapping, Tuple
 import re
 
 from . import answer_agent, critique_agent, retrieval_agent, security_agent, query_rewriter, config
@@ -47,11 +47,13 @@ def _run_reasoning_with_critique(
     contexts: List[str],
     temperature: float,
     max_tokens: int,
+    conversation_history: Iterable[Mapping[str, str]] | None = None,
 ) -> Tuple[dict, dict]:
     """Run the answer agent and optionally refine the result via critique feedback."""
     initial_result = answer_agent.run_thinking(
         user_input=question,
         contexts=contexts,
+        conversation_history=conversation_history,
         temperature=temperature,
         max_tokens=max_tokens,
     )
@@ -77,6 +79,7 @@ def _run_reasoning_with_critique(
         revised_result = answer_agent.run_thinking(
             user_input=question,
             contexts=contexts,
+            conversation_history=conversation_history,
             temperature=temperature,
             max_tokens=max_tokens,
             critique_feedback=feedback,
@@ -95,6 +98,7 @@ def run_agent_workflow(
     top_k: int = 3,
     temperature: float = 0.7,
     max_tokens: int = 1000,
+    conversation_history: Iterable[Mapping[str, str]] | None = None,
 ) -> dict:
     """Execute the multi-agent pipeline and aggregate outputs."""
     security_result = security_agent.run_security_check(user_input)
@@ -128,6 +132,7 @@ def run_agent_workflow(
             retrieved_contexts,
             temperature,
             max_tokens,
+            conversation_history,
         )
 
         if thinking_result.get("status") == "success":
@@ -164,6 +169,7 @@ def run_agent_workflow(
         return {
             "status": final_status,
             "answer": answer_text,
+            "thoughts": thinking_result.get("thoughts", []),
             "retrievals": retrieved_contexts,
             "guard": security_result,
             "critique": critique_summary,
@@ -178,6 +184,7 @@ def run_agent_workflow(
         retrieved_contexts,
         temperature,
         max_tokens,
+        conversation_history,
     )
 
     # 统一包装答案，若使用了重写则展示建议性问题
@@ -202,6 +209,7 @@ def run_agent_workflow(
     return {
         "status": final_status,
         "answer": answer_text,
+        "thoughts": thinking_result.get("thoughts", []),
         "retrievals": retrieved_contexts,
         "guard": security_result,
         "critique": critique_summary,
