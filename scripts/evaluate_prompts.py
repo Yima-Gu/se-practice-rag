@@ -19,10 +19,11 @@ import argparse
 import sys
 import pathlib
 import os
-import sys
 import json
 from typing import Iterable
 import re
+import requests
+import time
 
 import math
 
@@ -223,9 +224,6 @@ def call_model(question: str, custom_prompt: str | None = None, max_tokens: int 
     # the same multi-agent pipeline the frontend uses. Add retries and
     # normalization so intermittent timeouts or wrapper text don't force
     # F1 to be zero.
-    import requests
-    import time
-    import re
 
     # Normalize to server API base (ensure trailing '/api' present)
     base = getattr(config, "BASE_URL", "http://127.0.0.1:8000")
@@ -264,6 +262,7 @@ def call_model(question: str, custom_prompt: str | None = None, max_tokens: int 
                             or assistant_text
                         )
                 except Exception:
+                    # If parsing fails, just use the original assistant_text as-is.
                     pass
 
             # Remove common rewrite suggestion prefix like: 您是不是想问“...”？
