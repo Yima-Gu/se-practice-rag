@@ -300,7 +300,6 @@ python -m attack_defense_bot.main
 4. **校验结果**：
   * 使用 `python -m attack_defense_bot.main` 发起测试问题，确认检索片段来自新的分类目录（如 APT/MC 等）。
   * 或运行 `python test_api.py` 中的检索逻辑，将 `db_name` 替换为新库，核对返回的文件片段和元数据是否符合预期。
-
 > 若需更新语料，可重复执行脚本；如需避免重复数据，先在 DART 控制台删除旧文件或创建新数据库名称。
 
 
