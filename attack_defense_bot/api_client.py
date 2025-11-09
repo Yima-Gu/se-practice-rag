@@ -6,8 +6,8 @@ import requests
 
 from . import config
 
-
-DEFAULT_TIMEOUT = 10  # seconds
+import os
+DEFAULT_TIMEOUT = int(os.environ.get("API_CLIENT_TIMEOUT", "10"))
 _CREDENTIAL_WARNING_EMITTED: Dict[str, bool] = {}
 
 
