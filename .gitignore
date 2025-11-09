@@ -24,10 +24,30 @@ Thumbs.db
 # Environment variables file
 .env
 
-# Secrets - 避免意外提交硬编码的密钥
-# 如果有人直接修改了config.py，这条规则可以防止它被提交
-# 推荐的做法是让所有成员都使用环境变量
-config.py
 
 # Log files
 *.log
+
+data/
+# frontend build files
+dist/
+build/
+node_modules/
+
+# beamer
+*.aux
+*.bbl
+*.blg
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.tex~
+*.backup
+
+report/

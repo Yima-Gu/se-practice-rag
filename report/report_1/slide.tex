@@ -1,0 +1,178 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage{ctex} % 中文支持
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+
+
+% other packages
+% 移除了 pstricks，因为它可能与 lualatex 或 tikz 冲突
+\usepackage{latexsym,amsmath,xcolor,multicol,booktabs,calligra}
+\usepackage{graphicx,listings,stackengine}
+
+% --- 新增 TikZ 宏包用于绘图 ---
+\usepackage{tikz}
+\usetikzlibrary{
+    positioning,    % 用于节点定位
+    arrows.meta,    % 用于现代箭头样式
+    shapes.geometric % 用于盾牌等形状
+}
+% ---------------------------------
+
+\author{顾一马}
+\title{Attack Defense Bot 项目进展汇报}
+\subtitle{基于 RAG 与安全守护的网络安全助手}
+\institute{清华大学未央书院 \; 未央-软件31}
+\date{2025年10月29日}
+\usepackage{Tsinghua} % 注意：编译环境中缺少 Tsinghua.sty 样式文件，已将其注释以确保文档能够编译。
+% 这将导致演示文稿使用 Beamer 的默认主题。
+
+% defs
+\def\cmd#1{\texttt{\color{red}\footnotesize $\backslash$#1}}
+\def\env#1{\texttt{\color{blue}\footnotesize #1}}
+\definecolor{deepblue}{rgb}{0,0,0.5}
+\definecolor{deepred}{rgb}{0.6,0,0}
+\definecolor{deepgreen}{rgb}{0,0.5,0}
+\definecolor{halfgray}{gray}{0.55}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    keywordstyle=\bfseries\color{deepblue},
+    emphstyle=\ttfamily\color{deepred},    % Custom highlighting style
+    stringstyle=\color{deepgreen},
+    numbers=left,
+    numberstyle=\small\color{halfgray},
+    rulesepcolor=\color{red!20!green!20!blue!20},
+    frame=shadowbox,
+}
+
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{目录}
+  \tableofcontents[hideallsubsections]
+\end{frame}
+
+\section{项目简介}
+\begin{frame}{项目简介}
+  \begin{itemize}
+    \item 名称：Attack Defense Bot — 基于RAG与安全守护的网络安全知识问答助手
+    \item 目标：构建一个面向校内 DART 大模型平台的检索增强生成（RAG）系统，并内置提示词安全防护
+    \item 三大子系统：前端（Vite+React）、后端（FastAPI）、核心逻辑包（\texttt{attack\_defense\_bot}）
+    \item 跨平台开发：windows/macOS/Linux 均可运行
+  \end{itemize}
+\end{frame}
+
+\section{已完成工作}
+\begin{frame}{代码结构与模块化（已完成）}
+  \begin{itemize}
+    \item 将核心逻辑封装为 \texttt{attack\_defense\_bot/}：包含 \texttt{api\_client}, \texttt{guard}, \texttt{data\_processor}, \texttt{prompt\_builder}, \texttt{orchestrator} 等模块
+    \item 后端 \texttt{server/} 提供 FastAPI 接口（\texttt{/api/chat} 调用统一入口）
+    \item 前端 \texttt{frontend/} 使用 Vite + React + TS，完成基本交互界面与参数控制
+    \item README 与开发文档已补充：本地运行说明、环境变量与 DART API 用法
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{功能实现（已完成）}
+  \begin{itemize}
+    \item 检索增强生成（RAG）：通过 \texttt{api\_client.search\_documents} 获取相似片段并注入提示词
+    \item 提示词安全防护：\texttt{guard.validate\_user\_input} 实现基础规则/黑名单检测
+    \item 多智能体编排：实现安全、检索、思考（CoT）和主控（\texttt{orchestrator}）的流水线接口
+    \item CLI 演示入口：\texttt{python -m attack\_defense\_bot.main} 可运行工作流演示
+  \end{itemize}
+\end{frame}
+
+\section{当前进展}
+\begin{frame}{当前进展（2025-10-27）}
+  \begin{itemize}
+    \item 项目完成度：核心模块实现（RAG、安全、\texttt{orchestrator}、前后端骨架）——可在本地运行并完成端到端调用（使用共享 token 返回示例数据）
+    \item 已完成文档：README.md、模块注释与运行步骤
+    \item 待完善项：更完善的单元测试、CI 自动化、上传/管理数据库的权限管理与前端更多交互优化
+  \end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{系统架构（图示）}
+  \centering
+  % 使用 resizebox 确保 TikZ 图形能适应幻灯片宽度
+  \resizebox{0.5\textwidth}{!}{
+  \begin{tikzpicture}[
+    % 节点间距
+    node distance=1.5cm and 2.2cm,
+    % 默认块样式 (圆角矩形)
+    block/.style={rectangle, draw, fill=blue!10, text width=6em, text centered, rounded corners, minimum height=4em},
+  % 盾牌样式：使用正多边形模拟盾牌以避免 TikZ 未加载形状导致递归
+  shield/.style={regular polygon, regular polygon sides=6, draw, fill=green!20, minimum height=3.5em, text centered, text width=5em},
+    % 箭头样式
+    arrow/.style={draw, -{Stealth[length=2.5mm]}, thick}
+  ]
+    % 1. 定义节点
+    \node[shield] (check) {输入检查};
+    \node[block, below=of check] (main) {主智能体};
+    \node[block, left=of main] (guard) {安全检查 智能体};
+    \node[block, right=of main] (db) {数据库查询 智能体};
+    \node[block, below=of main] (cot) {思考智能体 (CoT)};
+    
+    % 2. 定义不可见的输出点
+    \node[right=of cot, xshift=2.2cm] (output) {用户输出};
+
+    % 3. 绘制箭头和标签
+    % Prompt输入 -> 输入检查
+    \draw[arrow] (check.north) ++(0,1.5cm) -- node[right, pos=0.2] {Prompt输入} (check);
+    % 输入检查 -> 主智能体
+    \draw[arrow] (check) -- (main);
+    
+    % 主智能体 <-> 安全检查智能体
+    \draw[arrow] (main.west) -- ++(-0.5,0) |- node[above, pos=0.75] {prompt安全检查} (guard.east);
+    \draw[arrow] (guard.east) -- ++(0.5,0) |- node[below, pos=0.75] {安全/不安全} (main.west);
+
+    % 主智能体 <-> 数据库查询智能体
+    \draw[arrow] (main.east) -- ++(0.5,0) |- node[above, pos=0.75] {查询命令} (db.west);
+    \draw[arrow] (db.west) -- ++(-0.5,0) |- node[below, pos=0.75] {查询结果} (main.east);
+    
+    % 主智能体 -> 思考智能体
+    \draw[arrow] (main) -- node[left, pos=0.4, xshift=-3mm, text width=4em] {命令、查询 结果拼接} (cot);
+    
+    % 思考智能体 -> 用户输出
+    \draw[arrow] (cot) -- (output);
+
+  \end{tikzpicture}
+  } % 结束 resizebox
+\end{frame}
+
+
+\section{问题与风险}
+\begin{frame}{当前问题与风险}
+  \begin{itemize}
+    \item 安全策略：目前为规则/黑名单为主，需进一步增强（对抗性提示词检测、基于模型的安全评估）
+    \item 测试覆盖率不足：需要补充单元与集成测试，避免集成回归
+  \end{itemize}
+\end{frame}
+
+\section{下一步计划}
+\begin{frame}{短期计划（1周）}
+  \begin{enumerate}
+    \item 优化前端：展示检索命中片段与守卫详情、改进会话管理体验
+    \item 安全评估：引入对抗式测试样例并改进守卫策略
+    \item 性能优化：减少检索延迟、优化 prompt 长度与模型调用成本
+  \end{enumerate}
+\end{frame}
+
+\section{总结}
+\begin{frame}{总结}
+  \begin{itemize}
+    \item 项目已完成核心框架搭建与端到端流程实现
+    \item 当前重点转向测试、自动化与安全策略强化
+    \item 希望下一阶段能完成 CI、更多交互优化以及更严谨的安全检测
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \centering{\Huge 谢谢！}
+\end{frame}
+
+\end{document}
+
