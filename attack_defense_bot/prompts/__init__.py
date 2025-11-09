@@ -4,6 +4,7 @@ from .answering import COT_WITH_CONTEXT_TEMPLATE, FOLLOWUP_SYSTEM_PROMPT, build_
 from .critique import CRITIQUE_PROMPT
 from .query_rewrite import QUERY_REWRITE_PROMPT
 from .security import LLM_SAFETY_PROMPT
+from .intent import INTENT_PROMPT
 
 __all__ = [
     "COT_WITH_CONTEXT_TEMPLATE",
@@ -12,4 +13,5 @@ __all__ = [
     "CRITIQUE_PROMPT",
     "QUERY_REWRITE_PROMPT",
     "LLM_SAFETY_PROMPT",
+    "INTENT_PROMPT",
 ]
