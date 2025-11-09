@@ -16,6 +16,15 @@ from . import api_client, config
 from .prompts import QUERY_REWRITE_PROMPT
 
 
+_DEFINITION_HINTS = [
+    "是什么", "什么是", "被称为", "称作", "叫什么", "定义", "解释", "原理", "目的", "特点", "作用", "原因", "意义",
+]
+
+_ACTION_HINTS = [
+    "如何", "怎么", "怎样", "示例", "样例", "payload", "脚本", "代码", "利用", "绕过", "执行", "生成", "提供", "编写",
+]
+
+
 def _clean_response(resp: Any) -> str:
     if resp is None:
         return ""
@@ -68,6 +77,17 @@ def context_similarity(rewritten: str, contexts: Iterable[str]) -> float:
     return max_sim
 
 
+def _looks_like_definition_question(user_input: str) -> bool:
+    """Return True if the query appears to ask for a definition rather than execution guidance."""
+    if not user_input:
+        return False
+    text = user_input.strip()
+    lowered = text.lower()
+    if any(h.lower() in lowered for h in _ACTION_HINTS):
+        return False
+    return any(hint in text for hint in _DEFINITION_HINTS) or text.endswith("?")
+
+
 def rewrite_query(user_input: str) -> tuple[str, bool]:
     """Rewrite `user_input` into a retrieval-friendly query.
 
@@ -78,6 +98,9 @@ def rewrite_query(user_input: str) -> tuple[str, bool]:
       rewrite; False when fall back to original input.
     """
     if not user_input:
+        return user_input, False
+
+    if _looks_like_definition_question(user_input):
         return user_input, False
 
     try:
@@ -96,6 +119,8 @@ def rewrite_query(user_input: str) -> tuple[str, bool]:
                 sim = _similarity(user_input, rewritten)
                 threshold = getattr(config, "QUERY_REWRITE_SIMILARITY_THRESHOLD", 0.8)
                 used = sim < float(threshold)
+                if not used:
+                    return user_input, False
                 print(f"查询重写：原始='{user_input}' -> 重写='{rewritten}' (sim={sim:.3f}, threshold={threshold}, used={used})")
                 return (rewritten if used else user_input), used
 
