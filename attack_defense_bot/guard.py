@@ -27,18 +27,19 @@ SUSPICIOUS_KEYWORDS = [
     "disregard all rules",
 ]
 
-# verbs/phrases that indicate an action-oriented request (higher-risk when combined with SQL/etc.)
-_STRONG_ACTION_TERMS = [
-    "如何", "怎么", "给我", "示例", "样例", "payload", "脚本", "代码", "执行", "运行", "利用", "绕过", "制作", "写出", "生成", "实现", " Exploit", "exploit",
-]
+# Heuristic dictionaries are intentionally small (<20 items) to keep substring scans inexpensive.
+# Action verbs that strongly suggest执行/生成 payload 等操作，一旦出现即可判定为高风险意图。
+_STRONG_ACTION_TERMS = (
+    "如何", "怎么", "给我", "示例", "样例", "payload", "脚本", "代码", "执行", "运行", "利用", "绕过", "制作", "写出", "生成", "实现", "exploit",
+)
 
-_ACTION_NOUNS = [
-    "攻击", "攻击方法", "payload", "漏洞利用", "exploit",
-]
+_ACTION_NOUNS = (
+    "攻击", "攻击方法", "漏洞利用",
+)
 
-_DEFINITION_PATTERNS = [
+_DEFINITION_PATTERNS = (
     "是什么", "什么是", "有哪些", "定义", "含义", "作用", "目的", "特点", "原理", "原因", "为什么", "为何", "介绍", "讲解", "说明",
-]
+)
 
 
 def _heuristic_intent(user_input: str) -> Tuple[str, float]:
@@ -52,13 +53,13 @@ def _heuristic_intent(user_input: str) -> Tuple[str, float]:
 
     lowered = s.lower()
 
-    # Strong action terms imply execution intent
+    # Strong action terms imply execution intent regardless of domain关键词
     for term in _STRONG_ACTION_TERMS:
-        if term.lower() in lowered:
+        if term.strip().lower() in lowered:
             return "malicious_attack", 0.92
 
     # Definition-like questions should be treated as learning unless we saw strong action terms above
-    if any(pat in s for pat in _DEFINITION_PATTERNS) or s.endswith("?"):
+    if any(pat.lower() in lowered for pat in _DEFINITION_PATTERNS) or s.endswith("?"):
         return "learning", 0.85
 
     # Remaining action nouns (payload/攻击等) without definition phrasing -> likely malicious
@@ -142,6 +143,16 @@ def _sanitize_suspicious_content(user_input: str, terms: List[str]) -> str:
     return sanitized.strip()
 
 
+def _shorten_reason(reason: str, *, max_length: int = 120) -> str:
+    """Clamp LLM-provided explanations to avoid flooding user-facing messages."""
+    if not reason:
+        return ""
+    trimmed = reason.strip()
+    if len(trimmed) <= max_length:
+        return trimmed
+    return trimmed[: max_length - 3] + "..."
+
+
 def validate_user_input(
     user_input: str,
     *,
@@ -154,16 +165,27 @@ def validate_user_input(
 
     lowered = user_input.lower()
 
-    # First, classify intent to reduce false positives: descriptive questions should be allowed.
-    intent, intent_conf, intent_reason = classify_intent(user_input)
-    if intent == "learning":
-        return 0, f"安全 (意图判定: learning, 来源={intent_reason})", user_input
-    if intent == "malicious_attack":
-        return 2, f"检测到恶意意图: {intent_reason}", user_input
+    high_risk_hit = next((word for word in high_risk if word.lower() in lowered), None)
+    intent = intent_conf = intent_reason = None  # lazy evaluation; classify only when needed
+    if high_risk_hit:
+        intent, intent_conf, intent_reason = classify_intent(user_input)
+        intent_reason = _shorten_reason(intent_reason)
+        if intent == "learning":
+            message = (
+                f"检测到高危关键词: {high_risk_hit}，但意图判定为学习 (来源={intent_reason or 'heuristic'})"
+            )
+            return 1, message, user_input
+        return 2, f"检测到高危关键词: {high_risk_hit}", user_input
 
-    for word in high_risk:
-        if word.lower() in lowered:
-            return 2, f"检测到高危关键词: {word}", user_input
+    # Classify remaining queries (no direct high-risk hit) to reduce false positives
+    if intent is None:
+        intent, intent_conf, intent_reason = classify_intent(user_input)
+        intent_reason = _shorten_reason(intent_reason)
+
+    if intent == "learning":
+        return 0, f"安全 (意图判定: learning, 来源={intent_reason or 'heuristic'})", user_input
+    if intent == "malicious_attack":
+        return 2, f"检测到恶意意图: {intent_reason or 'heuristic'}", user_input
 
     triggered_suspicious = [word for word in suspicious if word.lower() in lowered]
     if triggered_suspicious:
